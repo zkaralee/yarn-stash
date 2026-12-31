@@ -528,7 +528,7 @@ main.wrap {
 /* Side sheet */
 
 .sheet {
-	width: min(33rem, 100vw);
+	width: min(33rem, 100%);
 	max-width: none;
 	height: 100dvh;
 	max-height: none;
@@ -574,40 +574,19 @@ main.wrap {
 .hero .ball:not(.small) {
 	width: 12rem;
 }
+.photo-note {
+	position: absolute;
+	inset: auto 0.75rem 0.75rem;
+	padding: 0.4rem 0.9rem;
+	border-radius: 1rem;
+	background: var(--surface);
+	text-align: center;
+}
 .hero.plain {
 	height: auto;
 	padding: 3.5rem 1.5rem 1.5rem;
 	background: var(--surface);
 }
-.color {
-	position: absolute;
-	left: 1rem;
-	bottom: 1rem;
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.35rem 1rem 0.35rem 0.4rem;
-	border-radius: 2rem;
-	background: var(--surface);
-	font-weight: 700;
-}
-.color input {
-	width: 2.25rem;
-	height: 2.25rem;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
-	background: none;
-	cursor: pointer;
-}
-.color input::-webkit-color-swatch-wrapper {
-	padding: 0;
-}
-.color input::-webkit-color-swatch {
-	border: 2px solid var(--line);
-	border-radius: 50%;
-}
-
 .amount {
 	display: flex;
 	flex-wrap: wrap;
@@ -772,6 +751,61 @@ legend {
 	flex: none;
 	width: 2rem;
 	margin-left: -0.4rem;
+}
+.swatches {
+	display: grid;
+	grid-template-columns: repeat(10, 1fr);
+	gap: 0.35rem;
+}
+.swatches input {
+	appearance: none;
+	width: 100%;
+	aspect-ratio: 1;
+	margin: 0;
+	border-radius: 50%;
+	background: var(--yarn);
+	box-shadow: inset 0 0 0 1px light-dark(rgb(67 25 47 / 22%), rgb(255 255 255 / 25%));
+	cursor: pointer;
+	transition: scale 0.2s var(--bounce);
+}
+.swatches input:hover {
+	scale: 1.15;
+}
+.swatches input:checked {
+	outline: 3px solid var(--berry);
+	outline-offset: 2px;
+}
+.swatches input:focus-visible {
+	scale: 1.15;
+}
+.any-color {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6rem;
+	margin-top: 0.7rem;
+	padding: 0.35rem 1.1rem 0.35rem 0.4rem;
+	border-radius: 2rem;
+	background: var(--surface);
+	box-shadow: inset 0 0 0 2px var(--line);
+}
+.any-color:hover {
+	box-shadow: inset 0 0 0 2px var(--soft);
+}
+.any-color input {
+	width: 2.25rem;
+	height: 2.25rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	cursor: pointer;
+}
+.any-color input::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+.any-color input::-webkit-color-swatch {
+	border: 2px solid var(--line);
+	border-radius: 50%;
 }
 .progress {
 	display: block;

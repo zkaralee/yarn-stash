@@ -1,12 +1,14 @@
 import { useState } from "react";
 
 import { Ball } from "./Ball.tsx";
+import { ColorGrid } from "./ColorGrid.tsx";
 import { putItem, useApp } from "./context.ts";
 import { useDraft } from "./drafts.ts";
 import type { Drafts } from "./drafts.ts";
 import { Choice, ChooseMany, Field } from "./fields.tsx";
 import { colorOf, isFinished, listFibers, needleSize, WEIGHTS, wipsUsing } from "./model.ts";
 import type { Yarn } from "./model.ts";
+import { Portrait } from "./Portrait.tsx";
 import { closeSheet, openSheet } from "./router.ts";
 
 export function YarnView({ id }: { id: string }) {
@@ -36,11 +38,11 @@ export function YarnView({ id }: { id: string }) {
 	return (
 		<>
 			<div className="hero" style={{ "--yarn": colorOf(yarn) }}>
-				{yarn.image && <img src={yarn.image} alt={`${yarn.name} ${yarn.color}`} />}
-				<Ball
+				<Portrait
 					yarn={yarn}
 					awake={projects.some((wip) => !isFinished(wip))}
-					className={yarn.image ? "small" : ""}
+					alt={`${yarn.name} ${yarn.color}`}
+					explain
 				/>
 			</div>
 			<h2>{yarn.name}</h2>
@@ -264,14 +266,6 @@ export function YarnForm({ id }: { id?: string }) {
 		>
 			<div className="hero" style={{ "--yarn": draft.colorHex }}>
 				<Ball yarn={draft} awake />
-				<label className="color">
-					<input
-						type="color"
-						value={draft.colorHex}
-						onChange={(event) => change({ colorHex: event.target.value })}
-					/>
-					Pick its color
-				</label>
 			</div>
 			<h2>{yarn ? `Edit ${yarn.name}` : "Add yarn"}</h2>
 			{restored && <p className="note">These are your unsaved changes from earlier.</p>}
@@ -290,6 +284,7 @@ export function YarnForm({ id }: { id?: string }) {
 					suggestions={used(state.yarns.map((item) => item.brand))}
 				/>
 				<Field label="Colorway" value={draft.color} onChange={(color) => change({ color })} />
+				<ColorGrid value={draft.colorHex} onChange={(colorHex) => change({ colorHex })} />
 				<Choice
 					legend="Weight"
 					options={WEIGHT_OPTIONS}

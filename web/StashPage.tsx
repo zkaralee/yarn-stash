@@ -4,6 +4,7 @@ import { Ball } from "./Ball.tsx";
 import { useApp } from "./context.ts";
 import { colorOf, filterYarns, isFinished, NO_FILTERS, WEIGHTS, wipsUsing } from "./model.ts";
 import type { Filters, Yarn } from "./model.ts";
+import { Portrait } from "./Portrait.tsx";
 import { openSheet } from "./router.ts";
 import { SORTS } from "./sorting.ts";
 
@@ -149,8 +150,7 @@ const YarnTile = memo(function YarnTile({ yarn, awake }: { yarn: Yarn; awake: bo
 				onClick={() => openSheet({ kind: "yarn", mode: "view", id: yarn.id })}
 			>
 				<span className="nook" data-ball={yarn.id}>
-					{yarn.image && <img src={yarn.image} alt="" loading="lazy" />}
-					<Ball yarn={yarn} awake={awake} className={yarn.image ? "small" : ""} />
+					<Portrait yarn={yarn} awake={awake} alt="" />
 				</span>
 				<strong>{yarn.name}</strong>
 				{yarn.color && <span className="color-name">{yarn.color}</span>}

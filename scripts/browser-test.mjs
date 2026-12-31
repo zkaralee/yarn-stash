@@ -55,7 +55,9 @@ const steps = {
 		await ada.getByLabel("Yarn name").fill(YARN);
 		await ada.getByLabel("Brand", { exact: true }).fill("Acme");
 		await ada.getByLabel("Colorway").fill("Moss");
-		await ada.getByLabel("Pick its color").fill("#336644");
+		await ada.getByRole("radio", { name: "Deep teal" }).click();
+		assert.equal(await ada.getByLabel("Pick any other color").inputValue(), "#1f7570");
+		await ada.getByLabel("Pick any other color").fill("#336644");
 		await inSheet(ada, "Bulky").click();
 		await inSheet(ada, "Alpaca").click();
 		await ada.getByLabel("Other fibers").fill("yak, silk");
@@ -106,6 +108,16 @@ const steps = {
 		await inSheet(ada, "Red bin").waitFor();
 		await button(ada, "Close").click();
 		await ada.locator("dialog").waitFor({ state: "detached" });
+	},
+	async "shows the ball when a photo link does not load"(ada) {
+		await tile(ada, YARN).click();
+		await button(ada, "Edit yarn").click();
+		await ada.getByLabel("Photo link").fill(new URL("/no-such-photo.jpg", address).href);
+		await button(ada, "Save yarn").click();
+		await ada.getByText("The photo link didn’t load.").waitFor();
+		await button(ada, "Close").click();
+		await ada.locator("dialog").waitFor({ state: "detached" });
+		assert.equal(await tile(ada, YARN).locator("img").count(), 0);
 	},
 	async "searches and filters"(ada) {
 		await ada.getByLabel("Search yarn").fill(run);
