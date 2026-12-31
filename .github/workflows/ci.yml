@@ -49,8 +49,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - if: github.event.action != 'synchronize'
-        run: gh pr comment "$PR" --body "Review app with its own test database, updated on every push and deleted when this closes. $LINK"
+      - run: gh pr comment "$PR" --edit-last --create-if-none --body "Review app with its own test database, updated on every push and deleted when this closes. $LINK"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
