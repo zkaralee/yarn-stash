@@ -317,7 +317,7 @@ main.wrap {
 
 .toolbar {
 	display: grid;
-	grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
+	grid-template-columns: minmax(11rem, 2fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr) auto;
 	gap: 0.6rem;
 	margin-bottom: 2rem;
 }
@@ -329,6 +329,18 @@ main.wrap {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
+}
+.more {
+	display: none;
+}
+.button.more.on {
+	background: var(--pink);
+	box-shadow: inset 0 0 0 2px var(--berry);
+}
+.layouts {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
 }
 
 .yarns {
@@ -356,6 +368,42 @@ main.wrap {
 }
 .tile > :not(.nook) {
 	padding-inline: 0.4rem;
+}
+
+.lines {
+	display: grid;
+	gap: 0.5rem;
+}
+.line {
+	display: grid;
+	grid-template-columns: 3.5rem 1.3fr 1.5fr 1.2fr 0.8fr;
+	align-items: center;
+	gap: 0.25rem 1rem;
+	width: 100%;
+	padding: 0.5rem 1rem 0.5rem 0.5rem;
+	border: 0;
+	border-radius: 1.25rem;
+	background: var(--surface);
+	text-align: left;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+.line:hover {
+	background: var(--pink);
+}
+.line > span > :is(span, strong) {
+	display: block;
+}
+.line strong {
+	font: 400 1.15rem/1.2 var(--display);
+}
+.line .nook {
+	margin: 0;
+	border-radius: 1rem;
+}
+/* Too small here to sit on top of a photo. */
+.line .ball.small {
+	display: none;
 }
 
 /* The yarn's own color fills its nook. */
@@ -453,13 +501,13 @@ main.wrap {
 .awake .open {
 	display: inline;
 }
-.tile:is(:hover, :focus-visible) .ball {
+:is(.tile, .line):is(:hover, :focus-visible) .ball {
 	rotate: -10deg;
 }
-.tile:is(:hover, :focus-visible) .asleep {
+:is(.tile, .line):is(:hover, :focus-visible) .asleep {
 	display: none;
 }
-.tile:is(:hover, :focus-visible) .open {
+:is(.tile, .line):is(:hover, :focus-visible) .open {
 	display: inline;
 }
 
@@ -512,9 +560,9 @@ main.wrap {
 	stroke-width: 0.5;
 }
 .stitch.waiting {
-	fill: none;
-	stroke: var(--soft);
-	opacity: 0.4;
+	fill: color-mix(in oklab, var(--yarn) 32%, var(--surface));
+	stroke: color-mix(in oklab, var(--yarn), var(--soft) 45%);
+	stroke-opacity: 0.55;
 }
 .needle path {
 	stroke: var(--berry);
@@ -841,10 +889,17 @@ legend {
 .fields .progress {
 	margin-top: 0;
 }
-.progress span {
+.progress > div,
+.percent {
 	display: flex;
 	justify-content: space-between;
+	align-items: center;
+	gap: 0.4rem;
 	font-weight: 700;
+}
+.progress .percent input {
+	width: 4.75rem;
+	text-align: right;
 }
 .note {
 	margin-top: 0.75rem;
@@ -947,6 +1002,15 @@ legend {
 	}
 }
 
+@media (52rem <= width < 68rem) {
+	.toolbar {
+		grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) auto;
+	}
+	.toolbar > input {
+		grid-column: 1 / -1;
+	}
+}
+
 @media (width < 52rem) {
 	.top {
 		padding-top: 1.25rem;
@@ -969,9 +1033,40 @@ legend {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		margin-bottom: 1.5rem;
 	}
-	.toolbar > input,
+	.toolbar > input {
+		grid-column: span 2;
+	}
+	.more {
+		display: block;
+		padding-inline: 0.5rem;
+	}
+	.toolbar:not(.unfolded) > :not(input, .more) {
+		display: none;
+	}
 	.sort {
-		grid-column: 1 / -1;
+		grid-column: span 2;
+	}
+	.layouts {
+		justify-content: end;
+	}
+	.layouts .chip {
+		padding-inline: 0.7rem;
+	}
+	.line {
+		grid-template-columns: 3.5rem 1fr;
+	}
+	.line .nook {
+		grid-row: span 4;
+		align-self: start;
+	}
+	.line > .soft:empty {
+		display: none;
+	}
+	.line > span:nth-child(n + 3) > span {
+		display: inline;
+	}
+	.line > span > span:not(:empty) + span:not(:empty)::before {
+		content: ", ";
 	}
 	.toolbar select {
 		padding-inline: 0.55rem 1.25rem;

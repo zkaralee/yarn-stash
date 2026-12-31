@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 type FieldProps = Omit<ComponentProps<"input">, "onChange" | "value"> & {
@@ -65,19 +65,47 @@ export function Choice({ legend, options, value, onChange }: ChoiceProps) {
 
 type ManyProps = {
 	legend: string;
-	options: Array<{ value: string; label: ReactNode }>;
+	options: Array<{ value: string; label: ReactNode; search?: string }>;
 	values: Array<string>;
 	onChange: (values: Array<string>) => void;
 	empty?: string;
+	/** Names a search box, which shows once there are many options. */
+	searchLabel?: string;
 };
 
-/** Any number of them. */
-export function ChooseMany({ legend, options, values, onChange, empty }: ManyProps) {
+const MANY = 8;
+
+/** Any number of them. The chosen ones stay in sight whatever the search. */
+export function ChooseMany(props: ManyProps) {
+	const { legend, options, values, onChange, empty, searchLabel } = props;
+	const [search, setSearch] = useState("");
+	const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+	const shown = options.filter(
+		(option) =>
+			values.includes(option.value) ||
+			words.every((word) => (option.search ?? "").toLowerCase().includes(word)),
+	);
 	return (
 		<fieldset className="choice wide">
 			<legend>{legend}</legend>
 			{options.length === 0 && <p className="soft">{empty}</p>}
-			{options.map((option) => (
+			{searchLabel && options.length > MANY && (
+				<input
+					type="search"
+					aria-label={searchLabel}
+					placeholder={searchLabel}
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+					onKeyDown={(event) => {
+						// Enter would save the whole form.
+						if (event.key === "Enter") {
+							event.preventDefault();
+						}
+					}}
+				/>
+			)}
+			{options.length > 0 && shown.length === 0 && <p className="soft">Nothing matches.</p>}
+			{shown.map((option) => (
 				<label key={option.value} className="chip">
 					<input
 						type="checkbox"

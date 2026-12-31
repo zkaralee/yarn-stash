@@ -285,12 +285,6 @@ export function YarnForm({ id }: { id?: string }) {
 					suggestions={used(state.yarns.map((item) => item.brand))}
 				/>
 				<Field label="Colorway" value={draft.color} onChange={(color) => change({ color })} />
-				<PhotoPicker
-					image={draft.image}
-					onChange={(image) => change({ image })}
-					onBusy={setUploading}
-				/>
-				<ColorGrid value={draft.colorHex} onChange={(colorHex) => change({ colorHex })} />
 				<Choice
 					legend="Weight"
 					options={WEIGHT_OPTIONS}
@@ -351,6 +345,12 @@ export function YarnForm({ id }: { id?: string }) {
 					value={draft.location}
 					onChange={(location) => change({ location })}
 					suggestions={used(state.yarns.map((item) => item.location))}
+				/>
+				<ColorGrid value={draft.colorHex} onChange={(colorHex) => change({ colorHex })} />
+				<PhotoPicker
+					image={draft.image}
+					onChange={(image) => change({ image })}
+					onBusy={setUploading}
 				/>
 			</div>
 			<div className="actions">

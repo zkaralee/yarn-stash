@@ -144,6 +144,17 @@ const steps = {
 		await ada.getByLabel("All brands").selectOption("Acme");
 		await ada.getByLabel("All weights").selectOption("Bulky");
 		assert.equal(await ada.locator(".tile").count(), 1);
+		await ada.getByRole("link", { name: "Projects" }).click();
+		await ada.getByRole("link", { name: "Stash" }).click();
+		assert.equal(await ada.getByLabel("Search yarn").inputValue(), run);
+		assert.equal(await ada.getByLabel("All weights").inputValue(), "Bulky");
+		assert.equal(await ada.locator(".tile").count(), 1);
+		await ada.locator(".layouts").getByText("List").click();
+		const line = ada.locator(".line");
+		await line.getByText("3 skeins, 600 yards").waitFor();
+		await line.getByText("200 yards, 50 g each").waitFor();
+		await line.getByText("50% alpaca, 30% yak, 20% silk").waitFor();
+		await ada.locator(".layouts").getByText("Balls").click();
 		await ada.getByLabel("All weights").selectOption("Lace");
 		await button(ada, "Show all yarn").click();
 		await tile(ada, YARN).waitFor();
@@ -167,7 +178,12 @@ const steps = {
 	async "changes progress and status from the project"(ada) {
 		await ada.getByRole("slider").focus();
 		await ada.keyboard.press("ArrowRight");
-		await inSheet(ada, "41%").waitFor();
+		assert.equal(await ada.getByLabel("Percent done").inputValue(), "41");
+		assert.equal(await ada.locator("dialog .stitch:not(.waiting)").count(), 41);
+		await ada.getByLabel("Percent done").fill("63");
+		assert.equal(await ada.getByRole("slider").inputValue(), "63");
+		assert.equal(await ada.locator("dialog .stitch:not(.waiting)").count(), 63);
+		await ada.getByLabel("Percent done").fill("41");
 		await inSheet(ada, "Paused").click();
 		await saved(ada);
 		const { progress, status } = await find("wips", PROJECT);
@@ -216,6 +232,16 @@ const steps = {
 		await saved(ben);
 		await comeBack(ada);
 		await tile(ada, YARN).getByText("2 skeins").waitFor();
+	},
+	async "keeps the filters behind a button on a phone"(_ada, ben) {
+		await button(ben, "Close").click();
+		await ben.locator("dialog").waitFor({ state: "detached" });
+		assert.equal(await ben.getByLabel("All weights").isVisible(), false);
+		await button(ben, "Filters").click();
+		await ben.getByLabel("All weights").selectOption("Bulky");
+		await button(ben, "Filters (1)").click();
+		assert.equal(await ben.getByLabel("All weights").isVisible(), false);
+		await tile(ben, YARN).click();
 	},
 	async "saves what was changed offline once it is back online"(ada, ben) {
 		await ben.context().setOffline(true);

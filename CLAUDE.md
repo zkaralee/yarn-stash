@@ -46,6 +46,8 @@ backup.
 - No component library. The browser's own dialog, popover and form controls cover it.
 - A yarn ball naps until an unfinished project uses the yarn. Its strands get thicker with
   the yarn weight. A project's swatch has 100 stitches, one per percent.
+- The users love two things: sliding the progress and watching the stitches fill up, and picking
+  a yarn's details from pills. Keep both when changing the forms.
 - There is no login and no key. The user chose this, knowing that anyone with the
   address can change or delete the lists. D1 time travel is the way back.
 - An item is stored as the page's own JSON, so a new field needs no migration.

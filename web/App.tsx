@@ -9,7 +9,7 @@ import { ProjectForm, ProjectView } from "./ProjectSheet.tsx";
 import { goToPage, useRoute } from "./router.ts";
 import type { Page, Sheet } from "./router.ts";
 import { SideSheet } from "./SideSheet.tsx";
-import { StashPage } from "./StashPage.tsx";
+import { FIRST_LOOK, StashPage } from "./StashPage.tsx";
 import type { State, Store, Sync } from "./store.ts";
 import { YarnForm, YarnView } from "./YarnSheet.tsx";
 
@@ -96,6 +96,8 @@ function Waiting({ state, store }: { state: State; store: Store }) {
 
 function Ready({ state }: { state: State }) {
 	const { page, sheet } = useRoute();
+	// Kept here, so that a visit to the projects doesn't clear the filters.
+	const [look, setLook] = useState(FIRST_LOOK);
 	return (
 		<>
 			<header className="top">
@@ -117,7 +119,9 @@ function Ready({ state }: { state: State }) {
 					<FilesMenu />
 				</div>
 			</header>
-			<main className="wrap">{page === "stash" ? <StashPage /> : <ProjectsPage />}</main>
+			<main className="wrap">
+				{page === "stash" ? <StashPage look={look} setLook={setLook} /> : <ProjectsPage />}
+			</main>
 			{sheet && <OpenSheet sheet={sheet} />}
 		</>
 	);

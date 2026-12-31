@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Ball } from "./Ball.tsx";
 import { putItem, useApp } from "./context.ts";
@@ -16,15 +16,45 @@ const STATUS_OPTIONS = STATUSES.map((status) => ({ value: status, label: status 
 const yarnName = (yarn: Yarn): string =>
 	[`${yarn.brand} ${yarn.name}`.trim(), yarn.color].filter(Boolean).join(" in ");
 
-type ProgressProps = { value: number; onSlide: (value: number) => void; onDone?: () => void };
+type ProgressProps = {
+	value: number;
+	onSlide: (value: number) => void;
+	/** The slider was let go. */
+	onDone?: () => void;
+	onType: (value: number) => void;
+};
 
-function Progress({ value, onSlide, onDone }: ProgressProps) {
+/** A slider for the feel of it, and a box for an exact number. */
+function Progress({ value, onSlide, onDone, onType }: ProgressProps) {
+	const slider = useId();
+	// What is in the box while someone types, which can be empty for a moment.
+	const [typed, setTyped] = useState<string | null>(null);
 	return (
-		<label className="progress wide">
-			<span>
-				Progress <strong>{value}%</strong>
-			</span>
+		<div className="progress wide">
+			<div>
+				<label htmlFor={slider}>Progress</label>
+				<label className="percent">
+					<input
+						type="number"
+						aria-label="Percent done"
+						min="0"
+						max="100"
+						step="any"
+						value={typed ?? value}
+						onChange={(event) => {
+							const text = event.target.value;
+							setTyped(text);
+							if (text !== "") {
+								onType(Math.min(100, Math.max(0, Math.round(Number(text)))));
+							}
+						}}
+						onBlur={() => setTyped(null)}
+					/>
+					%
+				</label>
+			</div>
 			<input
+				id={slider}
 				type="range"
 				min="0"
 				max="100"
@@ -34,7 +64,7 @@ function Progress({ value, onSlide, onDone }: ProgressProps) {
 				onKeyUp={onDone}
 				onBlur={onDone}
 			/>
-		</label>
+		</div>
 	);
 }
 
@@ -69,6 +99,7 @@ export function ProjectView({ id }: { id: string }) {
 					}
 					setSliding(null);
 				}}
+				onType={(typed) => change({ progress: typed })}
 			/>
 			<Choice
 				legend="Status"
@@ -203,7 +234,11 @@ export function ProjectForm({ id }: { id?: string }) {
 					value={draft.name}
 					onChange={(name) => change({ name })}
 				/>
-				<Progress value={draft.progress} onSlide={(progress) => change({ progress })} />
+				<Progress
+					value={draft.progress}
+					onSlide={(progress) => change({ progress })}
+					onType={(progress) => change({ progress })}
+				/>
 				<Choice
 					legend="Status"
 					options={STATUS_OPTIONS}
@@ -214,6 +249,7 @@ export function ProjectForm({ id }: { id?: string }) {
 					legend="Yarn from your stash"
 					options={state.yarns.map((yarn) => ({
 						value: yarn.id,
+						search: `${yarnName(yarn)} ${yarn.weight}`,
 						label: (
 							<>
 								<Ball yarn={yarn} awake={draft.yarnIds.includes(yarn.id)} />
@@ -223,6 +259,7 @@ export function ProjectForm({ id }: { id?: string }) {
 					}))}
 					values={draft.yarnIds}
 					onChange={(yarnIds) => change({ yarnIds })}
+					searchLabel="Find a yarn"
 					empty="Your stash is empty. You can describe the yarn below instead."
 				/>
 				<Field
