@@ -28,7 +28,6 @@ const KEYS = {
 	snapshot: "yarnSyncSnapshotV1",
 	yarnBackup: "yarnStashBackupV1",
 	wipBackup: "yarnWipsBackupV1",
-	fibers: "yarnFibersV1",
 };
 const BATCH_BYTES = 1_800_000; // the API refuses bodies over 1.9MB
 const FIRST_RETRY_MS = 10_000;
@@ -96,6 +95,11 @@ const snapshotOf = ({ yarns, wips }: Lists): Snapshot => ({
 	wip: new Map(wips.map((item) => [item.id, JSON.stringify(item)])),
 });
 
+/** The fibers to offer: the basic ones, and any that a yarn names. */
+const fibersIn = (yarns: Array<Yarn>): Array<string> => [
+	...new Set([...BASE_FIBERS, ...yarns.flatMap(fibersOf)]),
+];
+
 /** `next`, reusing the objects from `before` wherever nothing changed. */
 function keep<T extends { id: string }>(next: Array<T>, before: Array<T>): Array<T> {
 	const old = new Map(before.map((item) => [item.id, item]));
@@ -141,32 +145,6 @@ export function createStore(deps: {
 		}
 	};
 
-	/** The fibers to offer: the basic ones, any used before, and any a yarn names. */
-	function fibersWith(yarns: Array<Yarn>, known: Array<string>): Array<string> {
-		const stored = read(KEYS.fibers);
-		let saved: Array<string> = [];
-		try {
-			const value: unknown = JSON.parse(stored ?? "[]");
-			if (Array.isArray(value)) {
-				saved = value.filter(
-					(fiber: unknown): fiber is string => typeof fiber === "string" && fiber !== "",
-				);
-			}
-		} catch {
-			// Not a list. It is written again below.
-		}
-		const all = [...new Set([...BASE_FIBERS, ...saved, ...known, ...yarns.flatMap(fibersOf)])];
-		const json = JSON.stringify(all);
-		if (json !== stored) {
-			try {
-				storage.setItem(KEYS.fibers, json);
-			} catch {
-				// The list still works for this visit.
-			}
-		}
-		return json === JSON.stringify(known) ? known : all;
-	}
-
 	// Read once, before anything is written over them.
 	const raw = { yarn: read(KEYS.yarn), wip: read(KEYS.wip) };
 	const yarns = readList(raw.yarn, parseYarns);
@@ -181,7 +159,7 @@ export function createStore(deps: {
 		...lists,
 		phase: snapshot ? "ready" : "joining",
 		sync: pending(lists).length > 0 ? "saving" : "saved",
-		fibers: fibersWith(lists.yarns, []),
+		fibers: fibersIn(lists.yarns),
 	};
 
 	const listeners = new Set<() => void>();
@@ -211,7 +189,7 @@ export function createStore(deps: {
 	}
 
 	function show({ yarns, wips }: Lists, patch: Partial<State>): void {
-		const fibers = yarns === state.yarns ? state.fibers : fibersWith(yarns, state.fibers);
+		const fibers = yarns === state.yarns ? state.fibers : fibersIn(yarns);
 		set({ yarns, wips, fibers, ...patch });
 	}
 

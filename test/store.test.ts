@@ -265,17 +265,15 @@ describe("stored data", () => {
 		expect(ids(await server())).toEqual(["a", "b"]);
 	});
 
-	it("offers remembered and used fibers, ignoring junk", async () => {
-		const opened = await open(memory({ yarnFibersV1: `["Silk",5,null,""]` }));
-		const { store, storage } = opened;
+	it("offers a yarn's fibers only while the yarn is there", async () => {
+		const opened = await open(memory({ yarnFibersV1: `["Typo"]` }));
+		const { store } = opened;
 		addYarn(store, yarn("a", { comp: "100% yak" }));
+		expect(store.getState().fibers).toEqual(expect.arrayContaining(["Wool", "Yak"]));
+		expect(store.getState().fibers).not.toContain("Typo");
+		store.update((lists) => ({ ...lists, yarns: [] }));
+		expect(store.getState().fibers).not.toContain("Yak");
 		await settle(opened);
-		expect(store.getState().fibers).toEqual(expect.arrayContaining(["Wool", "Silk", "Yak"]));
-		expect(store.getState().fibers).not.toContain("");
-		expect(JSON.parse(storage.data.get("yarnFibersV1") ?? "")).toEqual(store.getState().fibers);
-		expect(createStore({ storage, fetch, base: BASE }).getState().fibers).toContain("Yak");
-		storage.data.set("yarnFibersV1", "{");
-		expect(createStore({ storage, fetch, base: BASE }).getState().fibers).toContain("Wool");
 	});
 });
 
