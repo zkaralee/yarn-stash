@@ -1,0 +1,2 @@
+# Text files use LF everywhere, or the formatter in api/ fails on Windows.
+* text=auto eol=lf
