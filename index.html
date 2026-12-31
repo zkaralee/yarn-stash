@@ -141,6 +141,7 @@ tr.highlight td{background:#fff3cd}
 </div>
 </div>
 </main>
+<script src="sync.js"></script>
 <script>
 const KEY="yarnStashV1";
 const WKEY="yarnWipsV1";
@@ -163,15 +164,18 @@ const seedSanrioWip={id:"wip-sanrio-scarf",name:"Sanrio scarf",yarn:"Knitting fo
 const seedBoatneckWip={id:"wip-boatneck-bell-sleeve",name:"boatneck bell sleeve",yarn:"LOVA WOOL TUBE by Banul Iyagi in White Melon",tool:"4.5mm knitting needles",status:"In progress",progress:0,notes:"Pattern by @Nelsknits",yarnIds:["banul-lova-wool-tube-white-melon"]};
 const allSeeds=[seedMechita,seedDusty,seedTarragon,seedMedallion,seedCaramel,seedUltra,seedGlo,seedAlizarin,seedFlora,seedArtemisia,seedMoy,seedLova];
 let stash=JSON.parse(localStorage.getItem(KEY)||"null")||null;
-if(!stash){stash=allSeeds.slice();localStorage.setItem(KEY,JSON.stringify(stash));}
+const synced=localStorage.getItem("yarnSyncSnapshotV1")!==null; // once online, never re-add starter items
+if(synced){stash=stash||[];}else if(!stash){stash=allSeeds.slice();localStorage.setItem(KEY,JSON.stringify(stash));}
 else{let changed=false;for(const s of allSeeds){if(!stash.find(x=>x.id===s.id)){stash.push(s);changed=true;}}for(const y of stash){if(!y.pastProjects){y.pastProjects=[];changed=true;}if(!y.comp){const s=allSeeds.find(a=>a.id===y.id);if(s&&s.comp){y.comp=s.comp;changed=true;}}}const mech=stash.find(x=>x.id===seedMechita.id);if(mech){if(mech.color==="Natural (MTA063)"){mech.color="Natural";changed=true;}if(mech.name==="Mechita Merino Fingering"){mech.name="Mechita";changed=true;}}const t=stash.find(x=>x.id===seedTarragon.id);if(t&&(t.colorHex==="#cccccc"||!t.colorHex)){t.colorHex="#93A12E";changed=true;}const med=stash.find(x=>x.id===seedMedallion.id);if(med&&(med.colorHex==="#cccccc"||!med.colorHex)){med.colorHex="#C1912B";changed=true;}const car=stash.find(x=>x.id===seedCaramel.id);if(car&&(car.colorHex==="#cccccc"||!car.colorHex)){car.colorHex="#D3B78D";changed=true;}const ult=stash.find(x=>x.id===seedUltra.id);if(ult&&(ult.colorHex==="#cccccc"||!ult.colorHex)){ult.colorHex="#1B1BD4";changed=true;}const art=stash.find(x=>x.id===seedArtemisia.id);if(art&&(art.colorHex==="#7A8B3F"||art.colorHex==="#cccccc"||!art.colorHex)){art.colorHex="#BFD0B8";changed=true;}const flo=stash.find(x=>x.id===seedFlora.id);if(flo&&(flo.colorHex==="#D98AA5"||flo.colorHex==="#cccccc"||!flo.colorHex)){flo.colorHex="#B392D3";changed=true;}const glo=stash.find(x=>x.id===seedGlo.id);if(glo&&(glo.colorHex==="#DDE233"||glo.colorHex==="#cccccc"||!glo.colorHex)){glo.colorHex="#FF7A1E";changed=true;}const ali=stash.find(x=>x.id===seedAlizarin.id);if(ali&&(ali.colorHex==="#A61C3C"||ali.colorHex==="#cccccc"||!ali.colorHex)){ali.colorHex="#9D1B34";changed=true;}const moy=stash.find(x=>x.id===seedMoy.id);if(moy&&!moy.image){moy.image=seedMoy.image;changed=true;}const lova=stash.find(x=>x.id===seedLova.id);if(lova){if(!lova.comp){lova.comp=seedLova.comp;changed=true;}if(!lova.yards){lova.yards=seedLova.yards;changed=true;}if(!lova.grams){lova.grams=seedLova.grams;changed=true;}if(!lova.weight){lova.weight=seedLova.weight;changed=true;}if(!lova.fiber||lova.fiber==="Blend"){lova.fiber=seedLova.fiber;changed=true;}}if(changed)localStorage.setItem(KEY,JSON.stringify(stash));}
 let wips=JSON.parse(localStorage.getItem(WKEY)||"[]");
 let wchanged=false;
+if(!synced){
 if(!wips.find(x=>x.id===seedWillieWip.id)){wips.push(seedWillieWip);wchanged=true;}
 else{const w=wips.find(x=>x.id===seedWillieWip.id);if(!w.yarnIds){w.yarnIds=seedWillieWip.yarnIds;wchanged=true;}}
 if(!wips.find(x=>x.id===seedSanrioWip.id)){wips.push(seedSanrioWip);wchanged=true;}
 if(!wips.find(x=>x.id===seedBoatneckWip.id)){wips.push(seedBoatneckWip);wchanged=true;}
 else{const b=wips.find(x=>x.id===seedBoatneckWip.id);if(!b.tool){b.tool=seedBoatneckWip.tool;wchanged=true;}if(!b.notes){b.notes=seedBoatneckWip.notes;wchanged=true;}if(!b.yarn){b.yarn=seedBoatneckWip.yarn;wchanged=true;}if(!b.yarnIds||!b.yarnIds.length){b.yarnIds=seedBoatneckWip.yarnIds;wchanged=true;}}
+}
 if(wchanged)localStorage.setItem(WKEY,JSON.stringify(wips));
 let currentWipId=null;
 let currentYarnId=null;
@@ -191,7 +195,7 @@ function compFibers(c){return (c||"").replace(/\d+(\.\d+)?\s*%/g,",").split(/[,\
 function fibersOf(y){return [...new Set(listFibers(y.fiber).concat(compFibers(y.comp)))];}
 function refreshFiberOptions(){const saved=JSON.parse(localStorage.getItem(FKEY)||"[]");const all=[...new Set(BASE_FIBERS.concat(saved,...stash.map(fibersOf)))];localStorage.setItem(FKEY,JSON.stringify(all));for(const [id,label] of [["fiber","Fiber"],["filterFiber","All fibers"]]){const sel=$(id);const cur=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+all.map(f=>'<option value="'+esc(f)+'">'+esc(f)+'</option>').join("");if(all.includes(cur))sel.value=cur;}}
 const form=$("yarnForm");
-function save(){localStorage.setItem(KEY,JSON.stringify(stash));render();}
+function save(){window.yarnSync?.changed();localStorage.setItem(KEY,JSON.stringify(stash));render();}
 form.onsubmit=e=>{e.preventDefault();const item={id:$("editId").value||Date.now().toString(),name:$("name").value.trim(),brand:$("brand").value.trim(),color:$("color").value.trim(),colorHex:$("colorHex").value||"#cccccc",weight:$("weight").value,fiber:[...new Set(listFibers($("fiber").value).concat(listFibers($("fiberNew").value)))].join(", "),comp:$("comp").value.trim(),qty:+$("qty").value||0,yards:+$("yards").value||0,grams:+$("grams").value||0,location:$("location").value.trim(),image:$("image").value.trim(),pastProjects:($("editId").value&&(stash.find(x=>x.id===$("editId").value)?.pastProjects||[]))||[]};if(!item.name)return;const i=stash.findIndex(x=>x.id===item.id);if(i>=0)stash[i]={...stash[i],...item};else stash.push(item);form.reset();$("editId").value="";hideYarnForm();save();if(currentYarnId===item.id)renderYarnDetail();};
 $("clearBtn").onclick=()=>{form.reset();$("editId").value="";};
 $("search").oninput=render;$("filterBrand").onchange=render;$("filterFiber").onchange=render;$("filterWeight").onchange=render;
@@ -234,7 +238,7 @@ $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{let data=JSON.parse(r.result);if(!Array.isArray(data))data=[data];data=data.filter(d=>d&&d.name).map(d=>({id:d.id||Date.now().toString()+Math.random().toString(16).slice(2),name:d.name||"",brand:d.brand||"",color:d.color||"",colorHex:d.colorHex||"#cccccc",weight:d.weight||"",fiber:d.fiber||"",comp:d.comp||d.composition||"",qty:+d.qty||0,yards:+d.yards||0,grams:+d.grams||0,location:d.location||"",image:d.image||"",pastProjects:d.pastProjects||[]}));stash=stash.concat(data);save();alert("Imported "+data.length+" yarn(s)");}catch(err){alert("Could not import that JSON file");}};r.readAsText(f);e.target.value="";};
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();}
 const wform=$("wipForm");
-function saveWips(){localStorage.setItem(WKEY,JSON.stringify(wips));renderWips();}
+function saveWips(){window.yarnSync?.changed();localStorage.setItem(WKEY,JSON.stringify(wips));renderWips();}
 function renderWipYarnOptions(selected){const box=$("wipYarnOptions");if(!box)return;const sel=selected||[];box.innerHTML=stash.map(y=>"<label><input type='checkbox' value='"+y.id+"'"+(sel.includes(y.id)?" checked":"")+"> "+esc(y.brand+" "+y.name)+" — <i>"+esc(y.color)+"</i></label>").join("");}
 wform.onsubmit=e=>{e.preventDefault();const checked=[...document.querySelectorAll("#wipYarnOptions input:checked")].map(c=>c.value);const item={id:$("wipEditId").value||"w"+Date.now().toString(),name:$("wipName").value.trim(),yarn:$("wipYarn").value.trim(),tool:$("wipTool").value.trim(),status:$("wipStatus").value,progress:+$("wipProgress").value||0,notes:$("wipNotes").value.trim(),yarnIds:checked};if(!item.name)return;const i=wips.findIndex(x=>x.id===item.id);if(i>=0)wips[i]={...wips[i],...item};else wips.push(item);wform.reset();$("wipEditId").value="";hideWipForm();saveWips();if(currentWipId===item.id)renderWipDetail();};
 $("wipClearBtn").onclick=()=>{wform.reset();$("wipEditId").value="";renderWipYarnOptions([]);};
@@ -248,6 +252,7 @@ function renderWipDetail(){const w=wips.find(x=>x.id===currentWipId);if(!w){clos
 window.editWip=id=>{const w=wips.find(x=>x.id===id);if(!w)return;$("wipName").value=w.name||"";$("wipYarn").value=w.yarn||"";$("wipTool").value=w.tool||"";$("wipStatus").value=w.status||"In progress";$("wipProgress").value=w.progress||0;$("wipNotes").value=w.notes||"";$("wipEditId").value=w.id;renderWipYarnOptions(w.yarnIds||[]);showWipForm();};
 window.delWip=id=>{if(confirm("Delete this WIP?")){wips=wips.filter(x=>x.id!==id);if(currentWipId===id)closeWip();saveWips();}};
 render();
+window.yarnSync?.start();
 </script>
 </body>
 </html>
