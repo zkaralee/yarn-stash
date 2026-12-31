@@ -1,8 +1,8 @@
 # Yarn stash on Cloudflare
 
 One Cloudflare Worker serves the page and its API. The yarns and WIPs are stored in
-a D1 database. There is no login: whoever has the private link
-`https://yarn-stash.jl147.workers.dev/#key=KEY` can read and change the lists.
+a D1 database. There is no login: anyone who opens
+https://yarn-stash.jl147.workers.dev can read and change the lists.
 
 - `index.html` and `sync.js`: the page.
 - `src/server/index.ts`: `GET /list` and `POST /changes`.
@@ -15,11 +15,10 @@ Run the commands below in the repository root. You need Node 22.19+, 24.11+ or 2
 
 ```sh
 npm install
-cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
-Open `http://localhost:8787/#key=local-dev-key&move=1`. The database is local too.
+Open `http://localhost:8787/`. The database is local too.
 
 `npm test` runs the tests and `npm run check` checks formatting, lint and types.
 `npm run fix` fixes what it can. `npm install` sets up a pre-commit hook that does the
@@ -43,19 +42,13 @@ node scripts/deploy.mjs delete-review <PR_NUMBER>
 
 ## Production
 
-A push to `main` runs the checks, then deploys production. It needs three
+A push to `main` runs the checks, then deploys production. It needs two
 repository secrets:
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`, with the account permissions Workers Scripts Edit and D1
   Edit. Review apps use it too.
-- `ACCESS_KEY`, the key in the private link. To make one:
-
-  ```sh
-  node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'))"
-  ```
-
-To deploy by hand, run `node scripts/deploy.mjs production` with `ACCESS_KEY` set.
+  To deploy by hand, run `node scripts/deploy.mjs production`.
 
 ## Move the lists from the old site
 
@@ -64,11 +57,11 @@ browser. The new address can't read them, so the old page uploads them.
 
 1. Deploy production, and wait for GitHub Pages to publish the same commit.
 2. On the browser that has her yarns, open
-   `https://zkaralee.github.io/yarn-stash/#key=<KEY>&move=1` once. It uploads the
+   `https://zkaralee.github.io/yarn-stash/#move=1` once. It uploads the
    lists, then opens the new site. Do this before anyone adds yarns there.
 3. Check that everything is on the new site. From then on, the old address sends
    that browser to the new one.
-4. Send everyone else the private link.
+4. Send everyone else the new address.
 5. Turn GitHub Pages off in the repository settings. Then remove `isOldSite` from
    `sync.js`, and `ALLOWED_ORIGIN` and `corsHeaders` from the Worker.
 
@@ -86,25 +79,18 @@ Run `npm run fix` on it too. Production does not deploy a page that fails the ch
 Once a browser is synced, starter items written in the page are ignored. Add new
 yarns with "+ Add Yarn".
 
-## Change the key
-
-Change the `ACCESS_KEY` repository secret, then run the latest `main` workflow again.
-
-Old links stop working. Send out the new one.
-
 ## Back up and restore
 
 Back up to a file (in PowerShell, type `curl.exe`):
 
 ```sh
-curl --fail -H "Authorization: Bearer <KEY>" https://yarn-stash.jl147.workers.dev/list -o backup.json
+curl --fail https://yarn-stash.jl147.workers.dev/list -o backup.json
 ```
 
-Restore from that file (in PowerShell, set `$env:ACCESS_KEY="<KEY>"` first and
-leave it off the front):
+Restore from that file:
 
 ```sh
-ACCESS_KEY=<KEY> node scripts/restore.mjs https://yarn-stash.jl147.workers.dev backup.json
+node scripts/restore.mjs https://yarn-stash.jl147.workers.dev backup.json
 ```
 
 This brings back everything in the file. It does not remove items added since.
@@ -123,4 +109,4 @@ npx cf d1 time-travel restore <DATABASE_ID> --timestamp 2027-01-05T12:00:00Z
 1. Back up to a file, as above.
 2. Change `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to the new account's.
 3. Change `HOME` in `sync.js` and the addresses in this file, then merge to deploy.
-4. Restore the file into the new address, then send out the new link.
+4. Restore the file into the new address, then send out the new address.

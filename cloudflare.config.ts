@@ -13,14 +13,12 @@ export default defineConfig(({ mode }) => ({
 		name,
 		compatibilityDate: "2026-12-17",
 		entrypoint,
-		// No invocation logs: they record request headers, which carry the key.
-		observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
+		observability: { enabled: true },
 		env: {
 			DB: bindings.d1({
 				name,
 				...(mode === "development" && { id: LOCAL_DATABASE_ID }),
 			}),
-			ACCESS_KEY: bindings.secret(),
 			// The old site, which uploads its lists here once.
 			ALLOWED_ORIGIN: bindings.text("https://zkaralee.github.io"),
 		},

@@ -7,7 +7,6 @@ export default defineConfig(async () => ({
 			config: true,
 			miniflare: {
 				bindings: {
-					ACCESS_KEY: "test-key",
 					TEST_MIGRATIONS: await readD1Migrations("migrations"),
 				},
 			},

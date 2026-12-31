@@ -1,5 +1,7 @@
 const MAX_BODY_BYTES = 1_900_000;
 const MAX_ID_LENGTH = 200;
+// The page puts ids into its HTML, and anyone can send one.
+const SAFE_ID = /^[^'"<>&\\]+$/;
 
 type Kind = "yarn" | "wip";
 // Entries are checked by parseChanges, then handed to SQL as JSON.
@@ -53,9 +55,6 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(request: Request, env: Env): Promise<Response> {
-	if (!(await hasKey(request.headers.get("Authorization"), env.ACCESS_KEY))) {
-		return new Response(null, { status: 401 });
-	}
 	const { pathname } = new URL(request.url);
 	if (request.method === "GET" && pathname === "/list") {
 		return list(env.DB);
@@ -66,19 +65,6 @@ async function route(request: Request, env: Env): Promise<Response> {
 	return problem(404, "Not found.");
 }
 
-async function hasKey(header: string | null, key: string | undefined): Promise<boolean> {
-	if (!key || !header?.startsWith("Bearer ")) {
-		return false;
-	}
-	const encoder = new TextEncoder();
-	const [given, expected] = await Promise.all(
-		[header.slice("Bearer ".length), key].map((text) =>
-			crypto.subtle.digest("SHA-256", encoder.encode(text)),
-		),
-	);
-	return crypto.subtle.timingSafeEqual(given, expected);
-}
-
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
 	if (origin !== env.ALLOWED_ORIGIN) {
 		return { Vary: "Origin" };
@@ -87,7 +73,7 @@ function corsHeaders(origin: string | null, env: Env): Record<string, string> {
 		Vary: "Origin",
 		"Access-Control-Allow-Origin": origin,
 		"Access-Control-Allow-Methods": "GET, POST",
-		"Access-Control-Allow-Headers": "Authorization, Content-Type",
+		"Access-Control-Allow-Headers": "Content-Type",
 		"Access-Control-Max-Age": "86400",
 	};
 }
@@ -159,12 +145,12 @@ function parseChanges(body: unknown): Changes | string {
 			return "Every put needs an item object with a text name.";
 		}
 		if (!isId(entry.item.id)) {
-			return `Every item needs a text id of 1 to ${MAX_ID_LENGTH} characters.`;
+			return `Every item needs a text id of 1 to ${MAX_ID_LENGTH} characters, without quotes, <, >, & or \\.`;
 		}
 	}
 	for (const entry of remove) {
 		if (!isObject(entry) || !isKind(entry.kind) || !isId(entry.id)) {
-			return `Every remove needs a kind of "yarn" or "wip" and a text id of 1 to ${MAX_ID_LENGTH} characters.`;
+			return `Every remove needs a kind of "yarn" or "wip" and a text id of 1 to ${MAX_ID_LENGTH} characters, without quotes, <, >, & or \\.`;
 		}
 	}
 	return { put, remove, onlyMissing };
@@ -179,7 +165,7 @@ function isKind(value: unknown): value is Kind {
 }
 
 function isId(value: unknown): value is string {
-	return typeof value === "string" && value.length > 0 && value.length <= MAX_ID_LENGTH;
+	return typeof value === "string" && value.length <= MAX_ID_LENGTH && SAFE_ID.test(value);
 }
 
 function problem(status: number, error: string): Response {
