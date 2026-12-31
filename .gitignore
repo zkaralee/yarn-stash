@@ -1,0 +1,12 @@
+node_modules/
+.cloudflare/
+
+# local secrets
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+
+# database backups hold her private lists
+backup*.json
+*.log
