@@ -1,15 +1,18 @@
 # Yarn stash API
 
 The page stays on GitHub Pages. Its yarns and WIPs are stored in a Cloudflare D1
-database, reached through the small Worker in this folder. There is no login:
-whoever has the private link `https://zkaralee.github.io/yarn-stash/#key=KEY`
-can read and change the lists.
+database, reached through a small Worker. There is no login: whoever has the
+private link `https://zkaralee.github.io/yarn-stash/#key=KEY` can read and change
+the lists.
 
-- `../sync.js`: the page's side. `API_URL` at the top turns sync on.
-- `src/index.ts`: `GET /list` and `POST /changes`.
+- `sync.js`: the page's side. `API_URL` at the top turns sync on for GitHub Pages.
+- `src/server/index.ts`: `GET /list` and `POST /changes`.
 - `migrations/`: the database table. A deleted item is kept, marked `deleted`.
 
-Run the commands below in this folder. You need Node 22.19+, 24.11+ or 26+.
+The Worker also serves the page at its own address. Local dev and review apps use
+that, so there the page and the API share one address.
+
+Run the commands below in the repository root. You need Node 22.19+, 24.11+ or 26+.
 
 ## Run locally
 
@@ -19,11 +22,31 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
-The API is now on `http://localhost:8787`, with a local database. Serve the page
-from the repository root, for example with `python -m http.server 8000`, and open
-`http://localhost:8000/#key=local-dev-key&move=1`.
+Open `http://localhost:8787/#key=local-dev-key&move=1`. The database is local too.
 
 `npm test` runs the tests and `npm run check` checks formatting, lint and types.
+`npm run fix` fixes what it can. `npm install` sets up a pre-commit hook that does the
+same for the files you commit.
+
+## Review apps
+
+Every pull request from a branch in this repository gets its own copy of the page,
+the API and an empty database, named `yarn-stash-pr-<number>`. A comment on the
+pull request has the link. Each push updates the app and keeps its data. Closing
+the pull request deletes the app and its database.
+
+The link is public, so only put test data in it.
+
+The workflow needs two repository secrets, `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN`. The token needs the account permissions Workers Scripts
+Edit and D1 Edit.
+
+To do the same by hand, after `npx cf auth login`:
+
+```sh
+node scripts/review.mjs up <PR_NUMBER>
+node scripts/review.mjs down <PR_NUMBER>
+```
 
 ## First deploy
 
@@ -49,7 +72,7 @@ from the repository root, for example with `python -m http.server 8000`, and ope
    ```
 
 4. Put the address it prints (`https://yarn-stash-api.<something>.workers.dev`)
-   in `API_URL` in `../sync.js`, then commit and push.
+   in `API_URL` in `sync.js`, then commit and push.
 
 5. On the browser that already has her yarns, open the link with `&move=1` once:
    `https://zkaralee.github.io/yarn-stash/#key=<KEY>&move=1`. This uploads them.
@@ -88,7 +111,7 @@ Restore from that file (in PowerShell, set `$env:ACCESS_KEY="<KEY>"` first and
 leave it off the front):
 
 ```sh
-ACCESS_KEY=<KEY> node restore.mjs <API_URL> backup.json
+ACCESS_KEY=<KEY> node scripts/restore.mjs <API_URL> backup.json
 ```
 
 This brings back everything in the file. It does not remove items added since.
@@ -108,5 +131,5 @@ npx cf d1 time-travel restore <DATABASE_ID> --timestamp 2027-01-05T12:00:00Z
 2. `npx cf auth logout`, then follow "First deploy" steps 1 to 3 with the new
    account.
 3. Restore the file into the new address.
-4. Only then change `API_URL` in `../sync.js` and push. Browsers copy what the
+4. Only then change `API_URL` in `sync.js` and push. Browsers copy what the
    database holds, so pointing them at an empty one empties their lists.

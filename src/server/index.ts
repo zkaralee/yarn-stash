@@ -80,8 +80,7 @@ async function hasKey(header: string | null, key: string | undefined): Promise<b
 }
 
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
-	const local = env.ALLOW_LOCALHOST === "yes" && /^http:\/\/localhost(:\d+)?$/.test(origin ?? "");
-	if (origin === null || !(origin === env.ALLOWED_ORIGIN || local)) {
+	if (origin !== env.ALLOWED_ORIGIN) {
 		return { Vary: "Origin" };
 	}
 	return {

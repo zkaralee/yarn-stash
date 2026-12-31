@@ -1,5 +1,5 @@
 // Loads a backup (the saved output of GET /list) into the API:
-//   ACCESS_KEY=... node restore.mjs <API_URL> backup.json
+//   ACCESS_KEY=... node scripts/restore.mjs <API_URL> backup.json
 // It goes through the API because D1 limits SQL statements to 100KB, and a
 // yarn with a photo is bigger than that.
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const [url, file] = process.argv.slice(2);
 const key = process.env.ACCESS_KEY;
 if (!url || !file || !key) {
-	throw new Error("Usage: ACCESS_KEY=... node restore.mjs <API_URL> <backup.json>");
+	throw new Error("Usage: ACCESS_KEY=... node scripts/restore.mjs <API_URL> <backup.json>");
 }
 
 const { yarns, wips } = JSON.parse(readFileSync(file, "utf8"));

@@ -2,7 +2,7 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import worker from "../src/index.ts";
+import worker from "../src/server/index.ts";
 
 const PAGE = "https://zkaralee.github.io";
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
@@ -134,14 +134,6 @@ describe("CORS", () => {
 			expect(allowed(await call("/list", { origin }))).toBeNull();
 		},
 	);
-
-	it("allows localhost only in local dev", async () => {
-		const bindings = { ALLOW_LOCALHOST: "yes" } as const;
-		const local = "http://localhost:8000";
-		expect(allowed(await call("/list", { origin: local, bindings }))).toBe(local);
-		const lookalike = "http://localhost.evil.example";
-		expect(allowed(await call("/list", { origin: lookalike, bindings }))).toBeNull();
-	});
 });
 
 describe("validation", () => {
