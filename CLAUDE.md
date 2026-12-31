@@ -12,7 +12,7 @@ how people open or use the page.
   `chore/...`, and open a pull request.
 - Test the change in the pull request's review app before anyone merges it. Use
   two browser profiles for anything that touches sync.
-- Leave the merge to the user.
+- Merge only when the user tells you to. Always squash: `gh pr merge <number> --squash`.
 - A pre-commit hook lints and formats the staged files. Never skip it with
   `--no-verify`. `npm run fix` does the same for every file.
 - Run `npm run check` and `npm test` before you push. The tests do not cover
