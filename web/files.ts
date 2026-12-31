@@ -4,16 +4,21 @@ import type { CellObject, Row } from "write-excel-file/universal";
 import { DEFAULT_COLOR, parseWips, parseYarns, wipsUsing } from "./model.ts";
 import type { Lists, Wip, Yarn } from "./model.ts";
 
-/** The same shape as GET /list, so scripts/restore.mjs reads it. */
-export const backupJson = ({ yarns, wips }: Lists): string =>
-	JSON.stringify({ yarns, wips }, null, 2);
+/** Photos kept in the database, as data: URLs by their address. */
+type Photos = Record<string, string>;
+
+/** GET /list with the photos added. scripts/restore.mjs reads it too. */
+export const backupJson = ({ yarns, wips }: Lists, photos: Photos = {}): string =>
+	JSON.stringify({ yarns, wips, photos }, null, 2);
 
 const CELL_LIMIT = 32_767;
 
 const text = (value: string): CellObject | null =>
 	value
 		? {
-				value: /^data:image/i.test(value) ? "Photo saved in the app" : value.slice(0, CELL_LIMIT),
+				value: /^(?:data:image|\/photos\/)/i.test(value)
+					? "Photo saved in the app"
+					: value.slice(0, CELL_LIMIT),
 				type: String,
 				alignVertical: "top",
 			}
@@ -112,7 +117,7 @@ export async function excelFile({ yarns, wips }: Lists): Promise<Blob> {
 }
 
 type Raw = { name?: unknown; comp?: unknown; composition?: unknown; colorHex?: unknown };
-type Backup = { yarns?: unknown; wips?: unknown };
+type Backup = { yarns?: unknown; wips?: unknown; photos?: unknown };
 
 const isRecord = (value: unknown): value is object =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -132,7 +137,7 @@ const fromFile = ({ composition, ...yarn }: Raw): Raw => ({
 });
 
 /** Reads a backup, the old page's export (a list of yarns), or a single yarn. */
-export function readBackup(file: string): Lists {
+export function readBackup(file: string): Lists & { photos: Photos } {
 	let data: unknown;
 	try {
 		data = JSON.parse(file.replace(/^\uFEFF/, ""));
@@ -157,6 +162,12 @@ export function readBackup(file: string): Lists {
 	const lists = {
 		yarns: parseYarns(yarns.filter(isNamed).map(fromFile)),
 		wips: parseWips(wips.filter(isNamed)),
+		photos: Object.fromEntries(
+			Object.entries(isRecord(backup.photos) ? backup.photos : {}).filter(
+				(entry): entry is [string, string] =>
+					typeof entry[1] === "string" && entry[1].startsWith("data:image/"),
+			),
+		),
 	};
 	if (lists.yarns.length + lists.wips.length === 0 && yarns.length + wips.length > 0) {
 		throw new Error("That file has no yarns or projects with a name.");

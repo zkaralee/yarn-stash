@@ -13,7 +13,8 @@ export function useDraft<T extends object>(drafts: Drafts<T>, key: string, initi
 		/** This form opened with changes from earlier. */
 		restored,
 		change: (fields: Partial<T>) => {
-			const next = { ...draft, ...fields };
+			// From the newest draft, since a photo can arrive while someone is typing.
+			const next = { ...(drafts.get(key) ?? initial), ...fields };
 			drafts.set(key, next);
 			setDraft(next);
 		},

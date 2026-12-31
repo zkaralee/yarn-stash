@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { Ball } from "./Ball.tsx";
 import { ColorGrid } from "./ColorGrid.tsx";
 import { putItem, useApp } from "./context.ts";
 import { useDraft } from "./drafts.ts";
@@ -8,6 +7,7 @@ import type { Drafts } from "./drafts.ts";
 import { Choice, ChooseMany, Field } from "./fields.tsx";
 import { colorOf, isFinished, listFibers, needleSize, WEIGHTS, wipsUsing } from "./model.ts";
 import type { Yarn } from "./model.ts";
+import { PhotoPicker } from "./PhotoPicker.tsx";
 import { Portrait } from "./Portrait.tsx";
 import { closeSheet, openSheet } from "./router.ts";
 
@@ -222,6 +222,7 @@ const used = (values: Array<string>): Array<string> => [...new Set(values)].filt
 export function YarnForm({ id }: { id?: string }) {
 	const { state, update } = useApp();
 	const yarn = state.yarns.find((item) => item.id === id);
+	const [uploading, setUploading] = useState(false);
 	const { draft, restored, change, reset, forget } = useDraft(
 		drafts,
 		id ?? "new yarn",
@@ -233,7 +234,7 @@ export function YarnForm({ id }: { id?: string }) {
 
 	const save = () => {
 		const name = draft.name.trim();
-		if (!name) {
+		if (!name || uploading) {
 			return;
 		}
 		const saved: Yarn = {
@@ -265,7 +266,7 @@ export function YarnForm({ id }: { id?: string }) {
 			}}
 		>
 			<div className="hero" style={{ "--yarn": draft.colorHex }}>
-				<Ball yarn={draft} awake />
+				<Portrait yarn={draft} awake alt="" />
 			</div>
 			<h2>{yarn ? `Edit ${yarn.name}` : "Add yarn"}</h2>
 			{restored && <p className="note">These are your unsaved changes from earlier.</p>}
@@ -284,6 +285,11 @@ export function YarnForm({ id }: { id?: string }) {
 					suggestions={used(state.yarns.map((item) => item.brand))}
 				/>
 				<Field label="Colorway" value={draft.color} onChange={(color) => change({ color })} />
+				<PhotoPicker
+					image={draft.image}
+					onChange={(image) => change({ image })}
+					onBusy={setUploading}
+				/>
 				<ColorGrid value={draft.colorHex} onChange={(colorHex) => change({ colorHex })} />
 				<Choice
 					legend="Weight"
@@ -346,16 +352,9 @@ export function YarnForm({ id }: { id?: string }) {
 					onChange={(location) => change({ location })}
 					suggestions={used(state.yarns.map((item) => item.location))}
 				/>
-				<Field
-					label="Photo link"
-					wide
-					placeholder="https://…"
-					value={draft.image}
-					onChange={(image) => change({ image })}
-				/>
 			</div>
 			<div className="actions">
-				<button type="submit" className="button">
+				<button type="submit" className="button" disabled={uploading}>
 					Save yarn
 				</button>
 				<button type="button" className="button quiet" onClick={reset}>

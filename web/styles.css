@@ -752,6 +752,33 @@ legend {
 	width: 2rem;
 	margin-left: -0.4rem;
 }
+.photo {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+.photo p:empty {
+	display: none;
+}
+.photo label {
+	position: relative;
+}
+.photo label:has(:focus-visible) {
+	outline: 3px solid var(--berry);
+	outline-offset: 3px;
+}
+.photo input[type="file"] {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+.button:disabled,
+.photo:disabled .button {
+	opacity: 0.55;
+	cursor: default;
+}
 .swatches {
 	display: grid;
 	grid-template-columns: repeat(10, 1fr);

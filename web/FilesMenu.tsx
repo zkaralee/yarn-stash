@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useApp } from "./context.ts";
 import { addImported, backupJson, excelFile, readBackup } from "./files.ts";
 import type { Lists } from "./model.ts";
+import { downloadPhotos, restorePhotos } from "./photos.ts";
 
 function download(name: string, content: Blob): void {
 	const link = document.createElement("a");
@@ -34,14 +35,19 @@ export function FilesMenu() {
 		}
 	};
 
-	const saveBackup = () => {
+	const saveBackup = async () => {
 		menu.current?.hidePopover();
-		download("yarn-stash.json", new Blob([backupJson(lists)], { type: "application/json" }));
-		say(`Saved ${describe(lists)} to yarn-stash.json.`);
+		try {
+			const backup = backupJson(lists, await downloadPhotos(lists.yarns));
+			download("yarn-stash.json", new Blob([backup], { type: "application/json" }));
+			say(`Saved ${describe(lists)} to yarn-stash.json.`);
+		} catch {
+			say("Couldn’t collect the photos for the backup. Check your connection and try again.");
+		}
 	};
 
 	const loadBackup = async (file: File) => {
-		let imported: Lists;
+		let imported: ReturnType<typeof readBackup>;
 		try {
 			imported = readBackup(await file.text());
 		} catch {
@@ -56,6 +62,12 @@ export function FilesMenu() {
 		};
 		if (added.yarns.length + added.wips.length === 0) {
 			say("Everything in that backup is already here.");
+			return;
+		}
+		try {
+			await restorePhotos(imported.photos);
+		} catch {
+			say("Couldn’t upload the photos in that backup, so nothing was added. Try again.");
 			return;
 		}
 		update((now) => addImported(now, imported));
@@ -79,7 +91,7 @@ export function FilesMenu() {
 					<strong>Save to Excel</strong>
 					<span>Yarns and projects, each on their own sheet</span>
 				</button>
-				<button type="button" onClick={saveBackup}>
+				<button type="button" onClick={() => void saveBackup()}>
 					<strong>Save a backup</strong>
 					<span>A .json file you can load again later</span>
 				</button>

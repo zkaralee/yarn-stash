@@ -3,6 +3,10 @@ const MAX_ID_LENGTH = 200;
 // The page puts ids into its HTML, and anyone can send one.
 const SAFE_ID = /^[^'"<>&\\]+$/;
 
+// D1 refuses rows over 2MB. The page shrinks photos to well under this.
+const MAX_PHOTO_BYTES = 1_500_000;
+const PHOTO_PATH = /^\/photos\/([\da-f]{64})$/;
+
 type Kind = "yarn" | "wip";
 // Entries are checked by parseChanges, then handed to SQL as JSON.
 type Changes = { put: Array<unknown>; remove: Array<unknown>; onlyMissing: boolean };
@@ -62,7 +66,66 @@ async function route(request: Request, env: Env): Promise<Response> {
 	if (request.method === "POST" && pathname === "/changes") {
 		return change(request, env.DB);
 	}
+	if (request.method === "POST" && pathname === "/photos") {
+		return addPhoto(request, env.DB);
+	}
+	const photoId = PHOTO_PATH.exec(pathname)?.[1];
+	if (request.method === "GET" && photoId) {
+		return photo(photoId, env.DB);
+	}
 	return problem(404, "Not found.");
+}
+
+/** The type its first bytes show, since the sender's word can't be trusted. */
+function photoType(bytes: Uint8Array): string | null {
+	const start = String.fromCharCode(...bytes.subarray(0, 12));
+	if (start.startsWith("\u00FF\u00D8\u00FF")) {
+		return "image/jpeg";
+	}
+	if (start.startsWith("\u0089PNG\r\n")) {
+		return "image/png";
+	}
+	return start.startsWith("RIFF") && start.endsWith("WEBP") ? "image/webp" : null;
+}
+
+async function addPhoto(request: Request, db: D1Database): Promise<Response> {
+	if (Number(request.headers.get("Content-Length")) > MAX_PHOTO_BYTES) {
+		return problem(413, "The photo is too large.");
+	}
+	const data = await request.arrayBuffer();
+	if (data.byteLength > MAX_PHOTO_BYTES) {
+		return problem(413, "The photo is too large.");
+	}
+	const type = photoType(new Uint8Array(data));
+	if (!type) {
+		return problem(415, "A photo must be a JPEG, PNG or WebP picture.");
+	}
+	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+	const id = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+	await db
+		.prepare("INSERT INTO photos (id, type, data) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO NOTHING")
+		.bind(id, type, data)
+		.run();
+	return Response.json({ url: `/photos/${id}` });
+}
+
+async function photo(id: string, db: D1Database): Promise<Response> {
+	const row = await db
+		.prepare("SELECT type, data FROM photos WHERE id = ?1")
+		.bind(id)
+		.first<{ type: string; data: Array<number> }>();
+	if (!row) {
+		return problem(404, "Not found.");
+	}
+	return new Response(new Uint8Array(row.data), {
+		headers: {
+			"Content-Type": row.type,
+			// The address is made from the content, so it can never change.
+			"Cache-Control": "public, max-age=31536000, immutable",
+			"Content-Security-Policy": "default-src 'none'",
+			"X-Content-Type-Options": "nosniff",
+		},
+	});
 }
 
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {

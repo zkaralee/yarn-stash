@@ -6,7 +6,7 @@ https://yarn-stash.jl147.workers.dev can read and change the lists.
 
 - `web/`: the page, a React app. `web/store.ts` keeps its lists in step with the database.
 - `index.html` and `sync.js` in the root: the old site, which only GitHub Pages serves.
-- `src/server/index.ts`: `GET /list` and `POST /changes`.
+- `src/server/index.ts`: `GET /list`, `POST /changes`, `POST /photos` and `GET /photos/<id>`.
 - `migrations/`: the database table. A deleted item is kept, marked `deleted`.
 - `scripts/deploy.mjs`: creates the database if needed, applies migrations, deploys.
 
@@ -78,7 +78,8 @@ a copy under `yarnStashBackupV1` and `yarnWipsBackupV1`.
 ## Back up and restore
 
 In the app, "Save or load" saves a backup file or an Excel file, and loads a backup.
-Loading adds what is missing and never changes what is there. To do it by hand:
+Loading adds what is missing and never changes what is there. The backup file includes the
+photos. The one below, made by hand, has only the lists:
 
 Back up to a file (in PowerShell, type `curl.exe`):
 

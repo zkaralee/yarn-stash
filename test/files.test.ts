@@ -128,9 +128,10 @@ describe("Excel", () => {
 
 describe("import", () => {
 	it("reads this app's backup back unchanged", () => {
-		expect(readBackup(backupJson(lists))).toEqual(lists);
+		const photos = { "/photos/ab": "data:image/jpeg;base64,/9j/" };
+		expect(readBackup(backupJson(lists, photos))).toEqual({ ...lists, photos });
 		const bare = { yarns: parseYarns([{ id: "a", name: "n" }]), wips: [] };
-		expect(readBackup(backupJson(bare))).toEqual(bare);
+		expect(readBackup(backupJson(bare))).toEqual({ ...bare, photos: {} });
 	});
 
 	it("reads the old export and a single yarn", () => {
@@ -140,7 +141,7 @@ describe("import", () => {
 		expect(old.yarns[0]).toMatchObject({ comp: "wool", qty: 2, colorHex: "#cccccc" });
 		expect(old.yarns[0]).not.toHaveProperty("composition");
 		expect(readBackup(`{"name":"B"}`).yarns).toMatchObject([{ name: "B" }]);
-		expect(readBackup("[]")).toEqual({ yarns: [], wips: [] });
+		expect(readBackup("[]")).toEqual({ yarns: [], wips: [], photos: {} });
 	});
 
 	it.each(["not json", "5", "null", "{}", `{"yarns":{}}`, "[1,2]"])("refuses %s", (file) => {

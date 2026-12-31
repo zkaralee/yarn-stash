@@ -3,7 +3,12 @@ import { useState } from "react";
 import { Ball } from "./Ball.tsx";
 import type { Yarn } from "./model.ts";
 
-type Props = { yarn: Yarn; awake: boolean; alt: string; explain?: boolean };
+type Props = {
+	yarn: Pick<Yarn, "image" | "colorHex" | "weight">;
+	awake: boolean;
+	alt: string;
+	explain?: boolean;
+};
 
 /** The yarn's photo with its ball in the corner, or just the ball if no photo loads. */
 export function Portrait({ yarn, awake, alt, explain = false }: Props) {
@@ -18,7 +23,7 @@ export function Portrait({ yarn, awake, alt, explain = false }: Props) {
 			)}
 			<Ball yarn={yarn} awake={awake} className={hasPhoto ? "small" : ""} />
 			{failed && explain && (
-				<p className="photo-note">The photo link didn’t load. Use a link to the picture itself.</p>
+				<p className="photo-note">This photo didn’t load. Edit the yarn to choose another.</p>
 			)}
 		</>
 	);

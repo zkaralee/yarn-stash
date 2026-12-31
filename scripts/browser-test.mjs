@@ -109,15 +109,34 @@ const steps = {
 		await button(ada, "Close").click();
 		await ada.locator("dialog").waitFor({ state: "detached" });
 	},
-	async "shows the ball when a photo link does not load"(ada) {
+	async "uploads a photo, shrunk"(ada) {
 		await tile(ada, YARN).click();
 		await button(ada, "Edit yarn").click();
-		await ada.getByLabel("Photo link").fill(new URL("/no-such-photo.jpg", address).href);
+		const picture = await ada.evaluate(() => {
+			const canvas = Object.assign(document.createElement("canvas"), { width: 3000, height: 1500 });
+			const context = canvas.getContext("2d");
+			context.fillStyle = "#c06";
+			context.fillRect(0, 0, 3000, 1500);
+			return canvas.toDataURL("image/png").split(",")[1];
+		});
+		const choose = (name, buffer) =>
+			ada
+				.getByLabel("Choose a photo")
+				.setInputFiles({ name, mimeType: "image/png", buffer: Buffer.from(buffer, "base64") });
+		await choose("broken.png", "bm90IGEgcGljdHVyZQ==");
+		await ada.getByText("can’t be opened as a picture").waitFor();
+		await choose("big.png", picture);
+		await button(ada, "Remove photo").waitFor();
 		await button(ada, "Save yarn").click();
-		await ada.getByText("The photo link didn’t load.").waitFor();
+		await button(ada, "Edit yarn").waitFor();
+		const width = await ada
+			.locator(".hero img")
+			.evaluate((image) => image.decode().then(() => image.naturalWidth));
+		assert.equal(width, 1200);
+		await saved(ada);
+		assert.match((await find("yarns", YARN)).image, /^\/photos\/[\da-f]{64}$/);
 		await button(ada, "Close").click();
 		await ada.locator("dialog").waitFor({ state: "detached" });
-		assert.equal(await tile(ada, YARN).locator("img").count(), 0);
 	},
 	async "searches and filters"(ada) {
 		await ada.getByLabel("Search yarn").fill(run);
@@ -180,6 +199,7 @@ const steps = {
 		const { path } = await download(ada, "Save a backup");
 		const backup = JSON.parse(await readFile(path, "utf8"));
 		assert.ok(backup.wips.some((wip) => wip.name === PROJECT));
+		assert.match(backup.photos[(await find("yarns", YARN)).image], /^data:image\/jpeg/);
 		const before = await list();
 		await ada.getByLabel("Backup file").setInputFiles({
 			name: "yarn-stash.json",

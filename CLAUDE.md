@@ -49,6 +49,9 @@ backup.
 - There is no login and no key. The user chose this, knowing that anyone with the
   address can change or delete the lists. D1 time travel is the way back.
 - An item is stored as the page's own JSON, so a new field needs no migration.
+- A photo is shrunk in the browser and kept in the `photos` table under the hash of its
+  bytes. The yarn holds only its address, so the lists stay small enough for
+  `localStorage`. Photos are never deleted. Older yarns can hold a link or a `data:` image.
 - Deletes are kept as rows marked `deleted`, so an old browser cannot bring an item
   back while it joins.
 - The last browser to save an item wins. There is no merging within an item.
