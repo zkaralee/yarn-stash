@@ -231,3 +231,28 @@ describe("items", () => {
 		expect((await lists()).yarns[0].image).toBe(image);
 	});
 });
+
+const upload = (body: BodyInit) =>
+	exports.default.fetch(new IncomingRequest("https://api.test/photos", { method: "POST", body }));
+
+describe("photos", () => {
+	const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+	it("stores a photo once and serves the same bytes", async () => {
+		const { url } = await (await upload(JPEG)).json<{ url: string }>();
+		expect(url).toMatch(/^\/photos\/[\da-f]{64}$/);
+		expect(await (await upload(JPEG)).json()).toEqual({ url });
+		const response = await call(url);
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(JPEG);
+		expect(response.headers.get("Content-Type")).toBe("image/jpeg");
+		expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+	});
+
+	it("refuses what is not a picture, or is too large", async () => {
+		expect((await upload("<script>alert(1)</script>")).status).toBe(415);
+		const large = new Uint8Array(1_500_001);
+		large.set(JPEG);
+		expect((await upload(large)).status).toBe(413);
+		expect((await call(`/photos/${"0".repeat(64)}`)).status).toBe(404);
+	});
+});

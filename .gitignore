@@ -10,3 +10,6 @@ node_modules/
 # database backups hold her private lists
 backup*.json
 *.log
+
+# from scripts/browser-test.mjs
+browser-test-failure.png

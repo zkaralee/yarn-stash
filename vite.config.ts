@@ -1,22 +1,47 @@
 import workersLint from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { readFileSync } from "node:fs";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
-// sync.js is a plain script that shares globals with the page, so Vite doesn't
-// bundle it. It has to stay in the root while GitHub Pages still serves the old site.
-const copySyncScript: Plugin = {
-	name: "copy-sync-script",
-	apply: "build",
-	applyToEnvironment: (environment) => environment.name === "client",
-	generateBundle() {
-		this.emitFile({ type: "asset", fileName: "sync.js", source: readFileSync("sync.js") });
+// The root index.html and sync.js belong to the old site on GitHub Pages, so the app
+// lives in web/ and this puts its page at the address "/".
+const APP_PAGE = "web/index.html";
+const servePageAtRoot: Array<Plugin> = [
+	{
+		name: "serve-page-at-root",
+		apply: "serve",
+		enforce: "pre",
+		configureServer: {
+			order: "pre",
+			handler(server) {
+				server.middlewares.use((request, _response, next) => {
+					if (request.url === "/" || request.url?.startsWith("/?")) {
+						request.url = request.url.replace("/", "/web/");
+						// The Cloudflare plugin routes by the original address.
+						request.originalUrl = request.url;
+					}
+					next();
+				});
+			},
+		},
 	},
-};
+	{
+		name: "build-page-at-root",
+		apply: "build",
+		enforce: "post",
+		generateBundle(_options, bundle) {
+			const page = bundle[APP_PAGE];
+			if (page) {
+				page.fileName = "index.html";
+			}
+		},
+	},
+];
 
 export default defineConfig({
-	plugins: [cloudflare(), copySyncScript],
+	plugins: [servePageAtRoot, react(), cloudflare()],
+	environments: { client: { build: { rollupOptions: { input: APP_PAGE } } } },
 	// Vite's own CORS handling is off so that local dev answers exactly as the Worker does.
 	server: { port: 8787, strictPort: true, cors: false },
 	fmt: { useTabs: true },

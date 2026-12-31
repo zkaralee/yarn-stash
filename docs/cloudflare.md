@@ -4,8 +4,9 @@ One Cloudflare Worker serves the page and its API. The yarns and WIPs are stored
 a D1 database. There is no login: anyone who opens
 https://yarn-stash.jl147.workers.dev can read and change the lists.
 
-- `index.html` and `sync.js`: the page.
-- `src/server/index.ts`: `GET /list` and `POST /changes`.
+- `web/`: the page, a React app. `web/store.ts` keeps its lists in step with the database.
+- `index.html` and `sync.js` in the root: the old site, which only GitHub Pages serves.
+- `src/server/index.ts`: `GET /list`, `POST /changes`, `POST /photos` and `GET /photos/<id>`.
 - `migrations/`: the database table. A deleted item is kept, marked `deleted`.
 - `scripts/deploy.mjs`: creates the database if needed, applies migrations, deploys.
 
@@ -20,7 +21,13 @@ npm run dev
 
 Open `http://localhost:8787/`. The database is local too.
 
+`npm run dev` is Vite. Edits to `web/` show up in the open page without a reload, and
+components keep their state. The `cf` command around it is Cloudflare's CLI: it sets up
+the local database and runs the real Worker next to the page, so nothing is mocked.
+
 `npm test` runs the tests and `npm run check` checks formatting, lint and types.
+`npm run test:browser` clicks through the running local app in Chrome, as two people
+sharing the list. CI runs it on every review app too.
 `npm run fix` fixes what it can. `npm install` sets up a pre-commit hook that does the
 same for the files you commit.
 
@@ -62,24 +69,17 @@ browser. The new address can't read them, so the old page uploads them.
 3. Check that everything is on the new site. From then on, the old address sends
    that browser to the new one.
 4. Send everyone else the new address.
-5. Turn GitHub Pages off in the repository settings. Then remove `isOldSite` from
-   `sync.js`, and `ALLOWED_ORIGIN` and `corsHeaders` from the Worker.
+5. Turn GitHub Pages off in the repository settings. Then delete `index.html` and
+   `sync.js` from the root, and `ALLOWED_ORIGIN` and `corsHeaders` from the Worker.
 
 The upload does not delete anything. The old site's lists stay in that browser, with
 a copy under `yarnStashBackupV1` and `yarnWipsBackupV1`.
 
-## If you upload a new index.html
-
-It must keep the sync lines, or the page goes back to saving only in the browser:
-the `<script src="sync.js">` tag, the `synced` check around the starter items, and
-the `window.yarnSync?.` calls in `save`, `saveWips` and after `render()`.
-
-Run `npm run fix` on it too. Production does not deploy a page that fails the checks.
-
-Once a browser is synced, starter items written in the page are ignored. Add new
-yarns with "+ Add Yarn".
-
 ## Back up and restore
+
+In the app, "Save or load" saves a backup file or an Excel file, and loads a backup.
+Loading adds what is missing and never changes what is there. The backup file includes the
+photos. The one below, made by hand, has only the lists:
 
 Back up to a file (in PowerShell, type `curl.exe`):
 
@@ -108,5 +108,6 @@ npx cf d1 time-travel restore <DATABASE_ID> --timestamp 2027-01-05T12:00:00Z
 
 1. Back up to a file, as above.
 2. Change `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to the new account's.
-3. Change `HOME` in `sync.js` and the addresses in this file, then merge to deploy.
+3. Change `HOME` in `sync.js`, the address in `scripts/browser-test.mjs` and the
+   addresses in this file, then merge to deploy.
 4. Restore the file into the new address, then send out the new address.

@@ -9,7 +9,7 @@ if (!url || !file) {
 	throw new Error("Usage: node scripts/restore.mjs <API_URL> <backup.json>");
 }
 
-const { yarns, wips } = JSON.parse(readFileSync(file, "utf8"));
+const { yarns, wips, photos = {} } = JSON.parse(readFileSync(file, "utf8"));
 const entries = [
 	...yarns.map((item) => ({ kind: "yarn", item })),
 	...wips.map((item) => ({ kind: "wip", item })),
@@ -21,6 +21,16 @@ async function send(put) {
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ put }),
 	});
+	if (!response.ok) {
+		throw new Error(`Restore stopped: ${response.status} ${await response.text()}`);
+	}
+}
+
+// Photos first, so that no yarn points at a missing one. A photo's address comes from
+// its content, so it gets the same one back.
+for (const photo of Object.values(photos)) {
+	const body = Buffer.from(photo.slice(photo.indexOf(",") + 1), "base64");
+	const response = await fetch(new URL("/photos", url), { method: "POST", body });
 	if (!response.ok) {
 		throw new Error(`Restore stopped: ${response.status} ${await response.text()}`);
 	}

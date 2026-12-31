@@ -55,6 +55,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.number }}
           LINK: ${{ steps.deploy.outputs.link }}
+      # A new address can take a few seconds to answer.
+      - run: |
+          curl --silent --show-error --fail --retry 10 --retry-all-errors --retry-delay 3 --output /dev/null "$LINK/list"
+          npm run test:browser -- "$LINK"
+        env:
+          LINK: ${{ steps.deploy.outputs.link }}
 
   delete-review-app:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
