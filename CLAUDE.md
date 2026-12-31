@@ -7,7 +7,7 @@ how people open or use the page.
 
 ## Workflow
 
-- Never commit to or push `main`. A push to `main` publishes the live page.
+- Never commit to or push `main`. A push to `main` deploys production.
 - Make every change on its own branch, named like `feature/...`, `fix/...` or
   `chore/...`, and open a pull request.
 - Test the change in the pull request's review app before anyone merges it. Use
@@ -26,18 +26,21 @@ how people open or use the page.
   differs from its last known server state, then takes the server's copy.
 - `src/server/index.ts` is a Cloudflare Worker with `GET /list` and
   `POST /changes`, backed by the D1 table in `migrations/`.
-- GitHub Pages serves the live page straight from the repository root. In local
-  dev and review apps the Worker serves both the page and the API.
+- The Worker also serves the page, in production, review apps and local dev.
+- GitHub Pages still serves the old site from the repository root. `sync.js` uses it
+  only to upload that browser's lists and redirect.
 
-`docs/api.md` covers running, deploying, review apps, backup and key changes.
+`docs/cloudflare.md` covers running, deploying, review apps, moving the old lists,
+backup and key changes.
 
 ## Design decisions to keep
 
-- The page has no build step, because GitHub Pages serves the files as they are.
-  Do not add a framework, a bundler or npm imports to the page.
-- The page must work without the API. `API_URL` in `sync.js` is empty until
-  production is deployed, and an empty value turns sync off on GitHub Pages.
-- There is no login. The key in the private link is the only protection.
+- Everything runs in one Cloudflare Worker, with one D1 database per deployment.
+- `index.html` and `sync.js` stay in the root, free of npm imports, until GitHub
+  Pages is off. Before that, moving them breaks the old site and strands any lists
+  that are still in its browser storage.
+- There is no login. The key in the private link is the only protection. Without a
+  key, the page saves only in the browser.
 - An item is stored as the page's own JSON, so a new field needs no migration.
 - Deletes are kept as rows marked `deleted`, so an old browser cannot bring an item
   back while it joins.

@@ -1,26 +1,28 @@
-// Creates or updates the review app for a pull request, or deletes it:
-//   node scripts/review.mjs up <PR number>
-//   node scripts/review.mjs down <PR number>
-// Each review app is a Worker and a D1 database, both named yarn-stash-pr-<number>.
-// Both commands are safe to run again.
+// Deploys the page, the API and the database to Cloudflare. Safe to run again.
+//   ACCESS_KEY=... node scripts/deploy.mjs production
+//   node scripts/deploy.mjs review <PR number>
+//   node scripts/deploy.mjs delete-review <PR number>
+// Each one is a Worker and a D1 database with the same name.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
 const [action, number] = process.argv.slice(2);
-if (!["up", "down"].includes(action) || !/^\d+$/.test(number ?? "")) {
-	throw new Error("Usage: node scripts/review.mjs up|down <PR number>");
+const isProduction = action === "production" && number === undefined;
+if (!isProduction && !(/^(delete-)?review$/.test(action ?? "") && /^\d+$/.test(number ?? ""))) {
+	throw new Error("Usage: node scripts/deploy.mjs production | review <PR> | delete-review <PR>");
 }
-const name = `yarn-stash-pr-${number}`;
-// Not a secret. The link is posted on the public pull request and only opens test data.
-const KEY = "review";
-const SECRETS_FILE = ".cloudflare/review-secrets.json";
+const name = isProduction ? "yarn-stash" : `yarn-stash-pr-${number}`;
+// A review app's key is not a secret. Its link is posted on the public pull request
+// and only opens test data.
+const key = isProduction ? process.env.ACCESS_KEY : "review";
+const SECRETS_FILE = ".cloudflare/deploy-secrets.json";
 
 function cf(command) {
 	const { status, stdout } = spawnSync(`npx cf ${command}`, {
 		shell: true,
 		encoding: "utf8",
 		stdio: ["ignore", "pipe", "inherit"],
-		env: { ...process.env, REVIEW_APP: name },
+		env: { ...process.env, WORKER_NAME: name },
 	});
 	if (status !== 0) {
 		throw new Error(`cf ${command} failed.\n${stdout}`);
@@ -32,14 +34,17 @@ function findDatabase() {
 	return JSON.parse(cf(`d1 list --name ${name}`)).find((database) => database.name === name);
 }
 
-function up() {
+function deploy() {
+	if (!key) {
+		throw new Error("Set ACCESS_KEY to the key in the private link.");
+	}
 	if (!findDatabase()) {
 		cf(`d1 create --name ${name}`);
 	}
 	cf(`d1 migrations apply ${findDatabase().uuid}`);
 
 	mkdirSync(".cloudflare", { recursive: true });
-	writeFileSync(SECRETS_FILE, JSON.stringify({ ACCESS_KEY: KEY }));
+	writeFileSync(SECRETS_FILE, JSON.stringify({ ACCESS_KEY: key }));
 	// cf prints the address to stderr.
 	const output = cf(`deploy --secrets-file ${SECRETS_FILE} 2>&1`);
 	const address = output.match(/https:\/\/[\w.-]+\.workers\.dev/)?.[0];
@@ -47,14 +52,15 @@ function up() {
 		throw new Error(`No address in the deploy output.\n${output}`);
 	}
 
-	const link = `${address}/#key=${KEY}&move=1`;
+	// Never print the production key: the workflow logs are public.
+	const link = isProduction ? address : `${address}/#key=${key}&move=1`;
 	console.log(link);
 	if (process.env.GITHUB_OUTPUT) {
 		appendFileSync(process.env.GITHUB_OUTPUT, `link=${link}\n`);
 	}
 }
 
-function down() {
+function deleteReview() {
 	const workers = JSON.parse(cf("workers list --per-page 100"));
 	if (workers.some((worker) => worker.name === name)) {
 		cf(`workers delete ${name} --force`);
@@ -66,8 +72,8 @@ function down() {
 	console.log(`Deleted ${name}.`);
 }
 
-if (action === "up") {
-	up();
+if (action === "delete-review") {
+	deleteReview();
 } else {
-	down();
+	deploy();
 }

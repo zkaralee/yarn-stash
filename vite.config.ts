@@ -5,7 +5,7 @@ import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
 // sync.js is a plain script that shares globals with the page, so Vite doesn't
-// bundle it. It has to stay in the root, where GitHub Pages serves it.
+// bundle it. It has to stay in the root while GitHub Pages still serves the old site.
 const copySyncScript: Plugin = {
 	name: "copy-sync-script",
 	apply: "build",

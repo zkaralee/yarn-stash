@@ -1,13 +1,12 @@
-// Keeps the page's yarns and WIPs in a shared database. See docs/api.md.
+// Keeps the page's yarns and WIPs in a shared database. See docs/cloudflare.md.
 // Loaded before the page's main script, and uses its `stash`, `wips` and `render`.
 (() => {
-	// The deployed API, e.g. "https://yarn-stash-api.example.workers.dev". Empty turns sync off.
-	const API_URL = "";
+	const HOME = "https://yarn-stash.jl147.workers.dev";
 
-	// GitHub Pages only serves the page. Everywhere else, the Worker serves it along with its API.
-	const base = location.hostname.endsWith(".github.io")
-		? API_URL.replace(/\/+$/, "")
-		: location.origin;
+	// The Worker serves this page along with its API. The old site on GitHub Pages only
+	// uploads its lists to the Worker once, then sends people to HOME.
+	const isOldSite = location.hostname.endsWith(".github.io");
+	const base = isOldSite ? HOME : location.origin;
 	if (!base.startsWith("http")) return;
 
 	const STORE = {
@@ -17,6 +16,7 @@
 		wip: "yarnWipsV1",
 		yarnBackup: "yarnStashBackupV1",
 		wipBackup: "yarnWipsBackupV1",
+		moved: "yarnMovedV1", // set on the old site once its lists are uploaded
 	};
 	const BATCH_BYTES = 1_800_000; // the API refuses bodies over 1.9MB
 	const SAVED = "Saved online";
@@ -32,6 +32,13 @@
 	}
 	const key = hash.get("key") || localStorage.getItem(STORE.key);
 	if (!key) return;
+	const moving = hash.get("move") === "1";
+	const goHome = () => location.replace(HOME + "/#key=" + encodeURIComponent(key));
+	if (isOldSite && !moving) {
+		// Lists that were never uploaded are still only here, so stay until they are.
+		if (localStorage.getItem(STORE.moved)) goHome();
+		return;
+	}
 	addEventListener("hashchange", () => {
 		if (new URLSearchParams(location.hash.slice(1)).get("key")) location.reload();
 	});
@@ -246,7 +253,7 @@
 				if (value !== null && localStorage.getItem(name) === null)
 					localStorage.setItem(name, value);
 			}
-			if (hash.get("move") === "1") {
+			if (moving) {
 				let rest = [
 					...entries("yarn", JSON.parse(raw.yarn) ?? []),
 					...entries("wip", JSON.parse(raw.wip) ?? []),
@@ -257,6 +264,11 @@
 					await upload(batch, true);
 					rest = rest.filter((change) => !batch.includes(change));
 				}
+			}
+			if (isOldSite) {
+				localStorage.setItem(STORE.moved, "1");
+				goHome();
+				return;
 			}
 			adopt(await api("/list"));
 		} catch (error) {
