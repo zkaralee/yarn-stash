@@ -12,7 +12,7 @@ how people open or use the page.
   `chore/...`, and open a pull request.
 - Test the change in the pull request's review app before anyone merges it. Use
   two browser profiles for anything that touches sync.
-- Leave the merge to the user.
+- Merge only when the user tells you to. Always squash: `gh pr merge <number> --squash`.
 - A pre-commit hook lints and formats the staged files. Never skip it with
   `--no-verify`. `npm run fix` does the same for every file.
 - Run `npm run check` and `npm test` before you push. The tests do not cover
@@ -30,8 +30,8 @@ how people open or use the page.
 - GitHub Pages still serves the old site from the repository root. `sync.js` uses it
   only to upload that browser's lists and redirect.
 
-`docs/cloudflare.md` covers running, deploying, review apps, moving the old lists,
-backup and key changes.
+`docs/cloudflare.md` covers running, deploying, review apps, moving the old lists and
+backup.
 
 ## Design decisions to keep
 
@@ -39,8 +39,8 @@ backup and key changes.
 - `index.html` and `sync.js` stay in the root, free of npm imports, until GitHub
   Pages is off. Before that, moving them breaks the old site and strands any lists
   that are still in its browser storage.
-- There is no login. The key in the private link is the only protection. Without a
-  key, the page saves only in the browser.
+- There is no login and no key. The user chose this, knowing that anyone with the
+  address can change or delete the lists. D1 time travel is the way back.
 - An item is stored as the page's own JSON, so a new field needs no migration.
 - Deletes are kept as rows marked `deleted`, so an old browser cannot bring an item
   back while it joins.
@@ -58,7 +58,8 @@ backup and key changes.
   hold people's real data. Renaming one loses it.
 - Without sync, a deleted starter item (the `seed...` constants) comes back on the
   next load. Do not add new starter items.
-- Values go into the page through `innerHTML`. Pass all item text through `esc`,
-  which does not escape single quotes.
-- The repository and its pull requests are public. Never commit the key, a backup
-  file or `.dev.vars`.
+- Anyone can write to the API, and values go into the page through `innerHTML`. Pass
+  all item text through `esc`. IDs and numbers go in raw, so `clean` in `sync.js` and
+  `SAFE_ID` in the Worker must keep markup out of them.
+- The repository and its pull requests are public. Never commit a backup
+  file or an API token.

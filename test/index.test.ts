@@ -10,18 +10,14 @@ const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 type Options = {
 	method?: string;
 	body?: unknown;
-	key?: string | null;
 	origin?: string;
 	/** Run the handler with some bindings replaced. */
 	bindings?: Partial<Env>;
 };
 
 async function call(path: string, options: Options = {}): Promise<Response> {
-	const { body, key = "test-key", origin, bindings } = options;
+	const { body, origin, bindings } = options;
 	const headers = new Headers();
-	if (key !== null) {
-		headers.set("Authorization", `Bearer ${key}`);
-	}
 	if (origin) {
 		headers.set("Origin", origin);
 	}
@@ -62,35 +58,7 @@ beforeEach(async () => {
 	await env.DB.prepare("DELETE FROM items").run();
 });
 
-describe("auth", () => {
-	it.each([
-		["no key", null],
-		["an empty key", ""],
-		["a wrong key", "wrong"],
-		["a key that only starts right", "test-ke"],
-	])("answers 401 with no detail to %s", async (_, key) => {
-		for (const path of ["/list", "/changes", "/nowhere"]) {
-			const response = await call(path, { key });
-			expect(response.status).toBe(401);
-			expect(await response.text()).toBe("");
-		}
-	});
-
-	it("does not write for a wrong key", async () => {
-		await call("/changes", { key: "wrong", body: { put: [yarn("a")] } });
-		expect(await rows()).toEqual([]);
-	});
-
-	it.each([
-		["empty", ""],
-		["missing", undefined],
-	])("refuses everyone when ACCESS_KEY is %s", async (_, ACCESS_KEY) => {
-		for (const key of [null, "", "undefined", "test-key"]) {
-			const response = await call("/list", { key, bindings: { ACCESS_KEY } });
-			expect(response.status).toBe(401);
-		}
-	});
-
+describe("routes", () => {
 	it("answers 404 for unknown routes and methods", async () => {
 		expect((await call("/nowhere")).status).toBe(404);
 		expect((await call("/changes")).status).toBe(404);
@@ -101,16 +69,16 @@ describe("auth", () => {
 const allowed = (response: Response) => response.headers.get("Access-Control-Allow-Origin");
 
 describe("CORS", () => {
-	it("answers the preflight without a key", async () => {
-		const response = await call("/changes", { method: "OPTIONS", key: null, origin: PAGE });
+	it("answers the preflight", async () => {
+		const response = await call("/changes", { method: "OPTIONS", origin: PAGE });
 		expect(response.status).toBe(204);
 		expect(allowed(response)).toBe(PAGE);
-		expect(response.headers.get("Access-Control-Allow-Headers")).toContain("Authorization");
+		expect(response.headers.get("Access-Control-Allow-Headers")).toContain("Content-Type");
 		expect(response.headers.get("Access-Control-Allow-Methods")).toContain("POST");
 	});
 
 	it("allows the page, on errors too", async () => {
-		for (const options of [{}, { key: "wrong" }, { body: "not json" }]) {
+		for (const options of [{}, { body: "not json" }]) {
 			const path = "body" in options ? "/changes" : "/list";
 			expect(allowed(await call(path, { ...options, origin: PAGE }))).toBe(PAGE);
 		}
@@ -137,6 +105,14 @@ describe("CORS", () => {
 });
 
 describe("validation", () => {
+	it.each([`x');alert(1)//`, "<img>", 'a"b', "a&b", String.raw`a\b`])(
+		"refuses the unsafe id %s",
+		async (id) => {
+			expect((await call("/changes", { body: { put: [yarn(id)] } })).status).toBe(400);
+			expect(await rows()).toEqual([]);
+		},
+	);
+
 	it.each([
 		["text that is not JSON", "{", "JSON"],
 		["a JSON array", [], "object"],

@@ -10,7 +10,6 @@
 	if (!base.startsWith("http")) return;
 
 	const STORE = {
-		key: "yarnSyncKeyV1",
 		snapshot: "yarnSyncSnapshotV1", // index.html reads this name too
 		yarn: "yarnStashV1",
 		wip: "yarnWipsV1",
@@ -21,27 +20,16 @@
 	const BATCH_BYTES = 1_800_000; // the API refuses bodies over 1.9MB
 	const SAVED = "Saved online";
 	const NOT_SAVED = "Not saved online yet. It will retry.";
-	const DEAD_LINK = "This link no longer works. Ask for a new one.";
 
-	// The private link is https://.../#key=...  The hash stays put so a bookmark keeps working.
-	const hash = new URLSearchParams(location.hash.slice(1));
-	if (hash.get("key")) {
-		try {
-			localStorage.setItem(STORE.key, hash.get("key"));
-		} catch {}
-	}
-	const key = hash.get("key") || localStorage.getItem(STORE.key);
-	if (!key) return;
-	const moving = hash.get("move") === "1";
-	const goHome = () => location.replace(HOME + "/#key=" + encodeURIComponent(key));
-	if (isOldSite && !moving) {
+	const isMoveLink = () => new URLSearchParams(location.hash.slice(1)).get("move") === "1";
+	if (isOldSite && !isMoveLink()) {
+		addEventListener("hashchange", () => {
+			if (isMoveLink()) location.reload();
+		});
 		// Lists that were never uploaded are still only here, so stay until they are.
-		if (localStorage.getItem(STORE.moved)) goHome();
+		if (localStorage.getItem(STORE.moved)) location.replace(HOME);
 		return;
 	}
-	addEventListener("hashchange", () => {
-		if (new URLSearchParams(location.hash.slice(1)).get("key")) location.reload();
-	});
 
 	// The last state known to be on the server: { yarn: {id: json}, wip: {id: json} }.
 	// Whatever differs from it in the page's lists still has to be sent.
@@ -63,7 +51,6 @@
 	const status = (text) => {
 		if (statusLine.textContent !== text) statusLine.textContent = text;
 	};
-	const failed = (error) => status(error.status === 401 ? DEAD_LINK : NOT_SAVED);
 
 	// Until this browser has joined, keep the page covered so no edit gets overwritten.
 	const uncover = snapshot ? null : cover("Getting your yarn…");
@@ -84,17 +71,24 @@
 	}
 
 	// The server needs a text name and a unique text id on every item. An imported
-	// file can repeat ids, so later copies get a suffix and both are kept.
+	// file can repeat ids, so later copies get a suffix and both are kept. Anyone can
+	// write to the server and the page puts ids and numbers straight into its HTML,
+	// so neither may carry markup.
 	function clean(list) {
 		const seen = new Set();
 		const items = list.filter((item) => item && typeof item === "object");
 		items.forEach((item, index) => {
-			const wanted = String(item.id || "item-" + index).slice(0, 190);
+			const wanted = String(item.id || "item-" + index)
+				.replace(/['"<>&\\]/g, "_")
+				.slice(0, 190);
 			let id = wanted;
 			for (let copy = 2; seen.has(id); copy++) id = wanted + "-" + copy;
 			seen.add(id);
 			item.id = id;
 			item.name = String(item.name ?? "");
+			for (const field of ["qty", "yards", "grams", "progress"]) {
+				if (field in item) item[field] = +item[field] || 0;
+			}
 		});
 		return items;
 	}
@@ -141,16 +135,12 @@
 	async function api(path, body) {
 		const response = await fetch(base + path, {
 			method: body ? "POST" : "GET",
-			headers: {
-				Authorization: "Bearer " + key,
-				...(body && { "Content-Type": "application/json" }),
-			},
+			headers: body && { "Content-Type": "application/json" },
 			body: body && JSON.stringify(body),
 			cache: "no-store",
 			signal: AbortSignal.timeout(15000),
 		});
-		if (!response.ok)
-			throw Object.assign(new Error("HTTP " + response.status), { status: response.status });
+		if (!response.ok) throw new Error("HTTP " + response.status);
 		return response.json();
 	}
 
@@ -204,8 +194,8 @@
 			}
 			status(SAVED);
 			return true;
-		} catch (error) {
-			failed(error);
+		} catch {
+			status(NOT_SAVED);
 			return false;
 		}
 	}
@@ -237,12 +227,12 @@
 			const data = await api("/list");
 			// Out of date if anything changed meanwhile, and a re-render would disrupt typing.
 			if (revision === before && !pending().length && !editing()) adopt(data);
-		} catch (error) {
-			failed(error);
+		} catch {
+			status(NOT_SAVED);
 		}
 	}
 
-	// First visit with this link. Safe to run again after a failure at any point:
+	// First visit in this browser. Safe to run again after a failure at any point:
 	// the backup is written once, and the upload never overwrites or revives.
 	async function join() {
 		try {
@@ -253,7 +243,7 @@
 				if (value !== null && localStorage.getItem(name) === null)
 					localStorage.setItem(name, value);
 			}
-			if (moving) {
+			if (isOldSite) {
 				let rest = [
 					...entries("yarn", JSON.parse(raw.yarn) ?? []),
 					...entries("wip", JSON.parse(raw.wip) ?? []),
@@ -264,15 +254,13 @@
 					await upload(batch, true);
 					rest = rest.filter((change) => !batch.includes(change));
 				}
-			}
-			if (isOldSite) {
 				localStorage.setItem(STORE.moved, "1");
-				goHome();
+				location.replace(HOME);
 				return;
 			}
 			adopt(await api("/list"));
-		} catch (error) {
-			failed(error);
+		} catch {
+			status(NOT_SAVED);
 		} finally {
 			uncover();
 		}
